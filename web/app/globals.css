@@ -1,0 +1,107 @@
+@import "tailwindcss";
+
+@theme {
+  /* Surfaces */
+  --color-steel: #e8edf0;
+  --color-steel-deep: #d5dde2;
+  --color-ticket: #ffffff;
+
+  /* Text. "soft" is for secondary text and passes AA on steel and white. */
+  --color-aubergine: #2b1230;
+  --color-aubergine-soft: #5d4863;
+
+  /* Turmeric is a fill behind aubergine text. Use turmeric-ink for text. */
+  --color-turmeric: #f5b301;
+  --color-turmeric-deep: #dc9f00;
+  --color-turmeric-wash: #fdf0c8;
+  --color-turmeric-ink: #7a5400;
+
+  /* Rani is a fill or a mark. Use rani-ink for text on steel. */
+  --color-rani: #d6246e;
+  --color-rani-ink: #b3185a;
+  --color-rani-wash: #fbe4ee;
+
+  --color-leaf: #1e7a46;
+  --color-leaf-ink: #196a3c;
+  --color-leaf-wash: #dff1e6;
+
+  /* Decorative rule, and a control border that reaches 3:1. */
+  --color-rule: #c3cdd3;
+  --color-edge: #6e7c86;
+
+  --font-sans: "Anek Latin Variable", "Anek Devanagari Variable", system-ui, sans-serif;
+  --breakpoint-xs: 26rem;
+}
+
+@layer base {
+  html {
+    background: var(--color-steel);
+    color: var(--color-aubergine);
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    font-size: 1.0625rem;
+    line-height: 1.5;
+  }
+
+  /* Devanagari needs its own family first so the matras join correctly. */
+  :lang(hi) {
+    font-family: "Anek Devanagari Variable", "Anek Latin Variable", system-ui, sans-serif;
+    line-height: 1.65;
+  }
+
+  h1, h2, h3 {
+    line-height: 1.1;
+    font-weight: 700;
+    text-wrap: balance;
+  }
+
+  button:not(:disabled), summary { cursor: pointer; }
+
+  :focus-visible {
+    outline: 3px solid var(--color-aubergine);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+}
+
+/* Ticket type: condensed, with digits that line up in columns. */
+@utility type-ticket {
+  font-stretch: 78%;
+  font-variant-numeric: tabular-nums;
+}
+
+@utility type-wide {
+  font-stretch: 112%;
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Long unbroken Hindi or Hinglish text must wrap instead of overflowing. */
+@utility wrap-any {
+  overflow-wrap: anywhere;
+}
+
+/* The torn lower edge of a kitchen ticket. */
+@utility ticket-torn {
+  --tooth: 7px;
+  mask:
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% 100% / calc(2 * var(--tooth)) 100%;
+}
+
+@keyframes shimmer {
+  50% { opacity: 0.45; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

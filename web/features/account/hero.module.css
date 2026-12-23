@@ -1,0 +1,15 @@
+/* The hero example. Without motion everything is simply there. */
+.mark {
+  background: linear-gradient(var(--color-turmeric), var(--color-turmeric)) 0 92% / 100% 0.22em no-repeat;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .word { animation: appear 60ms linear var(--at) backwards; }
+  .mark { animation: underline 250ms ease-out var(--at) backwards; }
+  /* Steps make the paper look printed, a few dots at a time. */
+  .line { animation: print 280ms steps(7) var(--at) backwards; }
+}
+
+@keyframes appear { from { opacity: 0; } }
+@keyframes underline { from { background-size: 0 0.22em; } }
+@keyframes print { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
