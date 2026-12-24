@@ -26,7 +26,7 @@ async function send(method: Method, path: string, body?: unknown, signal?: Abort
     });
   } catch (error) {
     if (signal?.aborted) throw error;
-    throw new RequestError(0, "network", "We couldn't reach Genie. Check your connection and try again.");
+    throw new RequestError(0, "network", "We couldn't reach Twiggy. Check your connection and try again.");
   }
   if (response.ok) return response;
 

@@ -32,7 +32,7 @@ export function AppHeader({ badge }: { badge: ReactNode }) {
 
   return (
     <header className="relative z-30 flex shrink-0 flex-wrap items-center gap-x-2 border-b border-rule bg-steel px-4 lg:px-6">
-      <Link href="/chat" className="type-wide mr-auto flex min-h-14 items-center text-2xl font-extrabold lg:mr-6">Genie</Link>
+      <Link href="/chat" className="type-wide mr-auto flex min-h-14 items-center text-2xl font-extrabold lg:mr-6">Twiggy</Link>
       <div className="lg:order-3">{badge}</div>
       <button type="button" aria-expanded={isOpen} aria-controls="main-menu" onClick={() => setOpen(!isOpen)} className="flex min-h-11 min-w-11 items-center justify-center lg:hidden">
         <Icon name={isOpen ? "close" : "menu"} /><span className="sr-only">Menu</span>

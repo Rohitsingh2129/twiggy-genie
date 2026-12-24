@@ -1,14 +1,22 @@
 import re
 from typing import Annotated
 
-from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    StrictInt,
+    StringConstraints,
+)
 
 DIETS = ["veg", "jain", "eggetarian", "nonveg"]
 ALLERGENS = ["dairy", "gluten", "soy", "peanut", "tree_nut", "egg", "shellfish"]
 CITIES = ["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Chennai", "Pune"]
 
 
-def one_of(allowed: list[str]) -> BeforeValidator:
+def build_choice(allowed: list[str]) -> BeforeValidator:
     """Ignores capitals, spaces, hyphens and underscores. Refuses anything not in the list."""
 
     def simplify(text: str) -> str:
@@ -24,42 +32,61 @@ def one_of(allowed: list[str]) -> BeforeValidator:
     return BeforeValidator(find)
 
 
-def in_list_order(allergens: list[str]) -> list[str]:
+def sort_allergens(allergens: list[str]) -> list[str]:
     """Also removes repeats."""
     return [allergen for allergen in ALLERGENS if allergen in allergens]
 
 
 # The patterns refuse the zero character, which Postgres can't store.
-Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60, pattern=r"^[^\x00]+$")]
-Address = Annotated[str, StringConstraints(strip_whitespace=True, max_length=200, pattern=r"^[^\x00]*$")]
+Name = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=60, pattern=r"^[^\x00]+$"),
+]
+Address = Annotated[
+    str, StringConstraints(strip_whitespace=True, max_length=200, pattern=r"^[^\x00]*$")
+]
 Email = Annotated[
     str,
     StringConstraints(
-        strip_whitespace=True, to_lower=True, max_length=254, pattern=r"^[^\s@\x00]+@[^\s@\x00]+\.[^\s@\x00]+$"
+        strip_whitespace=True,
+        to_lower=True,
+        max_length=254,
+        pattern=r"^[^\s@\x00]+@[^\s@\x00]+\.[^\s@\x00]+$",
     ),
 ]
-Diet = Annotated[str, one_of(DIETS)]
-City = Annotated[str, one_of(CITIES)]
-Allergens = Annotated[list[Annotated[str, one_of(ALLERGENS)]], AfterValidator(in_list_order)]
+RecordId = Annotated[str, StringConstraints(max_length=64, pattern=r"^[^\x00]+$")]
+Diet = Annotated[str, build_choice(DIETS)]
+City = Annotated[str, build_choice(CITIES)]
+Allergens = Annotated[list[Annotated[str, build_choice(ALLERGENS)]], AfterValidator(sort_allergens)]
 Budget = Annotated[int, Field(ge=50, le=1_000_000)]
 
 
 class SignupBody(BaseModel):
     name: Name
     email: Email
-    password: Annotated[str, Field(min_length=8)]
+    password: Annotated[str, Field(min_length=8, max_length=128)]
 
 
 class LoginBody(BaseModel):
     email: Email
-    password: str
+    password: Annotated[str, Field(max_length=128)]
 
 
 class EvalBody(BaseModel):
     diet: Diet
-    allergens: Allergens
+    allergens: Allergens = []
     city: City
     budget: Budget | None = None
+
+
+class AddItemBody(BaseModel):
+    dish_id: RecordId
+    quantity: StrictInt
+    replace: bool = False
+
+
+class QuantityBody(BaseModel):
+    quantity: StrictInt
 
 
 class ProfileBody(BaseModel):
@@ -104,7 +131,7 @@ BUDGET_ERROR = ("bad_budget", "Enter a budget from ₹50 to ₹10,00,000, or lea
 FIELD_ERRORS = {
     "name": ("bad_name", "Enter a name of up to 60 characters."),
     "email": ("bad_email", "Enter an email address like name@example.com."),
-    "password": ("weak_password", "Use a password with at least 8 characters."),
+    "password": ("weak_password", "Use a password of 8 to 128 characters."),
     "address": ("bad_address", "Enter an address of up to 200 characters."),
     "city": ("bad_city", f"Choose one of these cities: {', '.join(CITIES)}."),
     "diet": ("bad_diet", "Choose what you eat: veg, Jain, eggetarian or non-veg."),
@@ -112,6 +139,7 @@ FIELD_ERRORS = {
         "bad_allergens",
         f"Choose allergens only from this list: {', '.join(ALLERGENS).replace('_', ' ')}.",
     ),
+    "quantity": ("bad_quantity", "Choose a quantity from 1 to 50."),
     "budget": BUDGET_ERROR,
     "default_budget": BUDGET_ERROR,
 }

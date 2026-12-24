@@ -22,7 +22,7 @@ async function relay(response: Response): Promise<Response> {
   if (type.startsWith("application/json")) {
     return new Response(JSON.stringify(parseSafely(await response.text())), { status: response.status, headers });
   }
-  return errorResponse(502, "bad_backend_reply", "Genie's server sent something we can't read. Try again in a moment.");
+  return errorResponse(502, "bad_backend_reply", "Twiggy's server sent something we can't read. Try again in a moment.");
 }
 
 /** Sends one API call to the backend, or to the demo server when MOCK=1. */
@@ -53,7 +53,7 @@ export async function forward(request: Request, path: string): Promise<Response>
 
   const base = backendUrl();
   if (!base) {
-    return errorResponse(503, "backend_not_configured", "Genie has no server to talk to. Set BACKEND_URL, or MOCK=1 for demo data.");
+    return errorResponse(503, "backend_not_configured", "Twiggy has no server to talk to. Set BACKEND_URL, or MOCK=1 for demo data.");
   }
 
   const headers = new Headers({ "Content-Type": "application/json" });
@@ -71,6 +71,6 @@ export async function forward(request: Request, path: string): Promise<Response>
     });
     return await relay(response); // Backend cookies and other headers stay here.
   } catch {
-    return errorResponse(502, "backend_unreachable", "Genie's server isn't answering. Try again in a moment.");
+    return errorResponse(502, "backend_unreachable", "Twiggy's server isn't answering. Try again in a moment.");
   }
 }

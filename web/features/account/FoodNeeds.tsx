@@ -27,8 +27,8 @@ export function AllergenChoice({ chosen }: { chosen: Allergen[] }) {
         ))}
       </div>
       <div id="allergen-note" className="mt-4 max-w-[60ch] border-l-4 border-turmeric bg-turmeric-wash px-4 py-3">
-        <p>Genie refuses any dish that lists something you tick here.</p>
-        <p className="mt-1">The lists come from restaurants, and Genie can&apos;t check their kitchens. If your allergy is severe, ask the restaurant before you eat.</p>
+        <p>Twiggy refuses any dish that lists something you tick here.</p>
+        <p className="mt-1">The lists come from restaurants, and Twiggy can&apos;t check their kitchens. If your allergy is severe, ask the restaurant before you eat.</p>
       </div>
     </fieldset>
   );

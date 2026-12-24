@@ -1,9 +1,15 @@
-from datetime import time
+import secrets
+from datetime import UTC, datetime, time
 from decimal import Decimal
 from uuid import uuid4
-from sqlalchemy import CheckConstraint, ForeignKey, Numeric, Text
-from sqlalchemy.dialects.postgresql import ARRAY
+
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Numeric, Text
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+
+def get_now() -> datetime:
+    return datetime.now(UTC)
 
 
 class Base(DeclarativeBase):
@@ -45,6 +51,7 @@ class Dish(Base):
     prep_minutes: Mapped[int]
     rating: Mapped[Decimal] = mapped_column(Numeric(2, 1))
 
+
 class User(Base):
     __tablename__ = "users"
     __table_args__ = (
@@ -72,3 +79,80 @@ class User(Base):
     diet: Mapped[str | None]  # null until the user chooses one
     allergens: Mapped[list[str]] = mapped_column(ARRAY(Text), default=list)
     default_budget: Mapped[int | None]
+
+
+class Cart(Base):
+    """One per user, made on the first change. Its row is also the lock for ordering."""
+
+    __tablename__ = "carts"
+
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    version: Mapped[int] = mapped_column(default=0)
+    restaurant_id: Mapped[str | None] = mapped_column(ForeignKey("restaurants.id"))
+    budget: Mapped[int | None]  # null means the profile's budget
+
+
+class CartItem(Base):
+    __tablename__ = "cart_items"
+    __table_args__ = (CheckConstraint("quantity BETWEEN 1 AND 50", name="ck_cart_items_quantity"),)
+
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("carts.user_id", ondelete="CASCADE"), primary_key=True
+    )
+    dish_id: Mapped[str] = mapped_column(ForeignKey("dishes.id"), primary_key=True)
+    quantity: Mapped[int]
+    added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=get_now)
+
+
+class Confirmation(Base):
+    """A preview the user was shown, waiting for a yes."""
+
+    __tablename__ = "confirmations"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('active', 'used', 'cancelled')", name="ck_confirmations_status"
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(primary_key=True, default=lambda: uuid4().hex)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    cart_version: Mapped[int]
+    status: Mapped[str] = mapped_column(default="active")
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    confirmations_received: Mapped[int] = mapped_column(default=0)
+    bill: Mapped[dict] = mapped_column(JSONB)
+
+
+class Order(Base):
+    __tablename__ = "orders"
+
+    id: Mapped[str] = mapped_column(
+        primary_key=True, default=lambda: f"O{secrets.token_hex(6).upper()}"
+    )
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    confirmation_id: Mapped[str] = mapped_column(ForeignKey("confirmations.id"), unique=True)
+    restaurant_id: Mapped[str] = mapped_column(ForeignKey("restaurants.id"))
+    restaurant_name: Mapped[str]
+    total: Mapped[int]
+    address: Mapped[str]
+    eta_minutes: Mapped[int]
+    placed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class OrderItem(Base):
+    """A copy, so an old order stays the same when the menu changes."""
+
+    __tablename__ = "order_items"
+
+    order_id: Mapped[str] = mapped_column(
+        ForeignKey("orders.id", ondelete="CASCADE"), primary_key=True
+    )
+    position: Mapped[int] = mapped_column(primary_key=True)
+    dish_id: Mapped[str] = mapped_column(ForeignKey("dishes.id"))
+    name: Mapped[str]
+    veg_type: Mapped[str]
+    price: Mapped[int]
+    quantity: Mapped[int]

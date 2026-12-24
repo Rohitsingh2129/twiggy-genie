@@ -114,6 +114,20 @@ export interface SafetyCheck {
   detail: string;
 }
 
+/** Why an order needs a second yes. */
+export type ExtraReason = "large_order" | "over_budget";
+
+/** A dish that would bring the total within budget in place of one on the ticket. */
+export interface Alternative {
+  dish_id: string;
+  name: string;
+  veg_type: VegType;
+  price: number;
+  quantity: number;
+  replaces: { dish_id: string; name: string };
+  new_total: number;
+}
+
 export interface Preview {
   confirmation_id: string;
   cart_version: number;
@@ -128,7 +142,10 @@ export interface Preview {
    *  clock on the user's device may be wrong. */
   expires_in_seconds: number;
   requires_extra_confirmation: boolean;
-  /** 0 when first shown, 1 after the first "yes" on an order above ₹2,000. */
+  extra_reasons: ExtraReason[];
+  /** Only filled when the order is over budget. */
+  alternatives: Alternative[];
+  /** 0 when first shown. 1 on the new preview, with a new id, that asks for the second yes. */
   confirmations_received: number;
   checks: SafetyCheck[];
 }

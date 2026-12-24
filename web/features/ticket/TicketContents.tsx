@@ -16,16 +16,20 @@ export function TicketContents({ groupControls }: { groupControls: ReactNode }) 
   const root = useRef<HTMLDivElement>(null);
   const slip = placedOrder ? `placed ${placedOrder.id}` : preview ? `preview ${preview.confirmation_id}` : "editor";
 
+  // The second question is a new preview, but to the user it is the same slip.
+  const isSecondQuestion = !placedOrder && preview !== null && preview.confirmations_received > 0;
+
   const [firstSlip] = useState(slip);
-  const isFed = slip !== firstSlip && !placedOrder && !isStill;
+  const isFed = slip !== firstSlip && !placedOrder && !isSecondQuestion && !isStill;
 
   const lastSlip = useRef(slip);
   useEffect(() => {
     if (lastSlip.current === slip) return;
     lastSlip.current = slip;
+    if (isSecondQuestion) return; // The question takes the focus itself.
     root.current?.parentElement?.scrollTo(0, 0); // the panel or the sheet
     focusIfLost(root.current?.querySelector("h2"));
-  }, [slip]);
+  }, [slip, isSecondQuestion]);
 
   return (
     <div ref={root} data-ticket>

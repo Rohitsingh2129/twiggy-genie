@@ -2,10 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { rupees } from "@/lib/format";
-import type { Preview } from "@/lib/types";
+import type { ExtraReason, Preview } from "@/lib/types";
 import { focusIfLost } from "./focus";
 import { useTicketChat } from "./useTicketChat";
 import { WaitingButton } from "./WaitingButton";
+
+const REASON: Record<ExtraReason, string> = { large_order: "above ₹2,000", over_budget: "over your budget" };
 
 /** The ways on from a valid preview with no failed check. */
 export function ConfirmButtons({ preview, onChange }: { preview: Preview; onChange: () => void }) {
@@ -17,7 +19,7 @@ export function ConfirmButtons({ preview, onChange }: { preview: Preview; onChan
       {isSecondTime ? <SecondConfirmation total={preview.total} /> : (
         <>
           <WaitingButton look="main" isWaiting={isStreaming} onPress={() => say("yes")}>Place order</WaitingButton>
-          {preview.requires_extra_confirmation && <p>This order is above ₹2,000, so we&apos;ll ask you twice.</p>}
+          {preview.requires_extra_confirmation && <p>This order is {preview.extra_reasons.map((reason) => REASON[reason]).join(" and ")}, so we&apos;ll ask you twice.</p>}
         </>
       )}
       <WaitingButton isWaiting={isStreaming} onPress={onChange}>Change something</WaitingButton>

@@ -1,4 +1,5 @@
 """Create the tables and load the JSON data. Safe to run more than once."""
+
 import json
 import sys
 from datetime import time

@@ -16,11 +16,11 @@ function ProfileContent() {
 
   return (
     <div className="relative mx-auto max-w-3xl px-4 py-8 lg:px-8 lg:py-12">
-      <h1 className="type-wide text-3xl font-extrabold sm:text-4xl">{isWelcome ? "First, what should Genie know?" : "Profile"}</h1>
+      <h1 className="type-wide text-3xl font-extrabold sm:text-4xl">{isWelcome ? "First, what should Twiggy know?" : "Profile"}</h1>
       <p className="mt-3 max-w-[60ch] text-lg">
         {isWelcome
-          ? "Tell Genie where to deliver and what you can't eat. It checks every dish against this, and you can change it later."
-          : "Genie checks every dish and every order against these details."}
+          ? "Tell Twiggy where to deliver and what you can't eat. It checks every dish against this, and you can change it later."
+          : "Twiggy checks every dish and every order against these details."}
       </p>
       {error && <div className="mt-6"><ErrorNote message={error} onRetry={reload} /></div>}
       {!profile && !error && <div className="mt-8"><Skeleton lines={8} label="Loading your profile" /></div>}

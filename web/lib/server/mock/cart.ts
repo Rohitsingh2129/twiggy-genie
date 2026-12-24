@@ -1,6 +1,6 @@
 import { rupees } from "@/lib/format";
-import type { Cart, CartItem, Person, Preview, Profile, SafetyCheck } from "@/lib/types";
-import { allergenWords, clashingAllergens, conflictsFor, findDish, findRestaurant, fitsDiet, toDish } from "./data";
+import type { Alternative, Cart, CartItem, Person, Preview, Profile, SafetyCheck } from "@/lib/types";
+import { allergenWords, clashingAllergens, conflictsFor, dishes, findDish, findRestaurant, fitsDiet, toDish } from "./data";
 import { Failure } from "./failure";
 import { store, type Account, type CartLine } from "./store";
 
@@ -131,8 +131,34 @@ function safetyChecks(account: Account, total: number, eta: number): SafetyCheck
   ];
 }
 
-export function buildPreview(account: Account, secondsValid: number): Preview {
+/** Up to three safe swaps of one line that bring the total within budget. */
+function findAlternatives(account: Account, total: number): Alternative[] {
+  const { lines, budget } = account.cart;
+  if (budget === null || total <= budget) return [];
+  const inCart = new Set(lines.map((line) => line.dish_id));
+  const menu = dishes.filter((dish) => dish.restaurant_id === findDish(lines[0]!.dish_id)!.restaurant_id && !inCart.has(dish.id));
+  return menu.flatMap((dish) => lines
+    .filter((line) => !conflictsFor(dish, line.needs ?? account.profile).length)
+    .map((line) => {
+      const old = findDish(line.dish_id)!;
+      return {
+        dish_id: dish.id, name: dish.name, veg_type: dish.veg_type, price: dish.price, quantity: line.quantity,
+        replaces: { dish_id: old.id, name: old.name }, new_total: total + (dish.price - old.price) * line.quantity, rating: dish.rating,
+      };
+    })
+    .filter((swap) => swap.new_total <= budget)
+    .sort((a, b) => b.new_total - a.new_total)
+    .slice(0, 1))
+    .sort((a, b) => b.rating - a.rating || b.new_total - a.new_total)
+    .slice(0, 3)
+    .map(({ rating: _, ...swap }) => swap);
+}
+
+export function buildPreview(account: Account, secondsValid: number, confirmationsReceived = 0): Preview {
   const cart = toCart(account);
+  const extraReasons: Preview["extra_reasons"] = [];
+  if (cart.subtotal > EXTRA_CONFIRMATION_ABOVE) extraReasons.push("large_order");
+  if (cart.budget !== null && cart.subtotal > cart.budget) extraReasons.push("over_budget");
   const eta = Math.max(...cart.items.map((item) => toDish(findDish(item.dish_id)!, account.profile).eta_minutes));
   account.preview = {
     confirmation_id: crypto.randomUUID(),
@@ -144,8 +170,10 @@ export function buildPreview(account: Account, secondsValid: number): Preview {
     total: cart.subtotal,
     expires_at: new Date(Date.now() + secondsValid * 1000).toISOString(),
     expires_in_seconds: secondsValid,
-    requires_extra_confirmation: cart.subtotal > EXTRA_CONFIRMATION_ABOVE,
-    confirmations_received: 0,
+    requires_extra_confirmation: extraReasons.length > 0,
+    extra_reasons: extraReasons,
+    alternatives: findAlternatives(account, cart.subtotal),
+    confirmations_received: confirmationsReceived,
     checks: safetyChecks(account, cart.subtotal, eta),
   };
   return account.preview;

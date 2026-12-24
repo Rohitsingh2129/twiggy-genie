@@ -1,14 +1,14 @@
 const PROMISES = [
   {
-    title: "It checks what's in the food",
-    text: "Tell Genie your diet and allergies once. It checks them against each dish as the restaurant lists it, and refuses the ones that clash.",
+    title: "Twiggy checks what's in the food",
+    text: "Tell Twiggy your diet and allergies once. It checks them against each dish as the restaurant lists it, and refuses the ones that clash.",
   },
   {
     title: "Nothing is ordered until you say yes",
     text: "You see the items, the address, the arrival time and the total first. Say no, or say nothing, and no order is placed.",
   },
   {
-    title: "Above ₹2,000, it asks twice",
+    title: "Above ₹2,000, Genie asks twice",
     text: "A big order needs a second yes, so a slip of the thumb can't buy lunch for the whole office.",
   },
 ];

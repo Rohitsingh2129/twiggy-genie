@@ -1,4 +1,5 @@
 """Print a few counts to confirm the seed worked."""
+
 import sys
 from datetime import time
 from pathlib import Path

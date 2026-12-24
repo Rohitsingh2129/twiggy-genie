@@ -7,8 +7,8 @@ import { MotionConfig } from "@/components/MotionConfig";
 import { NoticeProvider } from "@/state/notices";
 
 export const metadata: Metadata = {
-  title: { default: "Genie, the ordering assistant for Twiggy", template: "%s | Genie" },
-  description: "Tell Genie what you feel like eating. It finds dishes that suit your diet and allergies, and you approve every order.",
+  title: { default: "Twiggy, food delivery with Genie as your ordering assistant", template: "%s | Twiggy" },
+  description: "Order food on Twiggy by telling Genie, its ordering assistant, what you feel like eating. Twiggy checks every dish against your diet and allergies, and you approve every order.",
 };
 export const viewport: Viewport = {
   width: "device-width",

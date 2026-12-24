@@ -1,6 +1,6 @@
-# Genie web app
+# Twiggy web app
 
-Genie is the ordering assistant for Twiggy. You chat, Genie calls tools, and a live kitchen ticket fills up. Nothing is ordered until you say yes.
+The web app for Twiggy, a food delivery service in six Indian cities. Its chat agent, Genie, orders through Twiggy's MCP tools: you chat, Genie calls tools, and a live kitchen ticket fills up. Nothing is ordered until you say yes.
 
 Built with Next.js (App Router), TypeScript, Tailwind CSS and Motion.
 

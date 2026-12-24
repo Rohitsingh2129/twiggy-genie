@@ -1,7 +1,8 @@
 import os
 import subprocess
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from uuid import uuid4
 
 import jwt
@@ -15,12 +16,15 @@ PASSWORD = "correct horse"
 EVAL = {"diet": "veg", "allergens": [], "city": "Pune"}
 
 
-def new_email():
+def make_email():
     return f"{uuid4().hex}@example.com"
 
 
 def sign_up(client, **changes):
-    return client.post("/api/auth/signup", json={"name": "Asha", "email": new_email(), "password": PASSWORD, **changes})
+    return client.post(
+        "/api/auth/signup",
+        json={"name": "Asha", "email": make_email(), "password": PASSWORD, **changes},
+    )
 
 
 def get_profile(client, token):
@@ -38,7 +42,7 @@ def test_health(client):
 
 
 def test_signup(client, db):
-    email = new_email()
+    email = make_email()
     response = sign_up(client, name="  Asha ", email=f" {email.upper()} ")
     assert response.status_code == 200
     body = response.json()
@@ -60,24 +64,28 @@ def test_new_user_has_no_diet(client):
 
 
 def test_duplicate_email(client):
-    email = new_email()
+    email = make_email()
     first = sign_up(client, email=email).json()
     assert_error(sign_up(client, email=email.upper()), 409, "email_taken")
     assert get_profile(client, first["token"]).status_code == 200
 
 
-@pytest.mark.parametrize("changes, code", [
-    ({"password": "1234567"}, "weak_password"),
-    ({"email": "asha"}, "bad_email"),
-    ({"email": "a\x00@example.com"}, "bad_email"),
-    ({"name": "  "}, "bad_name"),
-])
+@pytest.mark.parametrize(
+    "changes, code",
+    [
+        ({"password": "1234567"}, "weak_password"),
+        ({"password": "x" * 129}, "weak_password"),
+        ({"email": "asha"}, "bad_email"),
+        ({"email": "a\x00@example.com"}, "bad_email"),
+        ({"name": "  "}, "bad_name"),
+    ],
+)
 def test_signup_refuses_bad_fields(client, changes, code):
     assert_error(sign_up(client, **changes), 422, code)
 
 
 def test_login(client):
-    email = new_email()
+    email = make_email()
     user = sign_up(client, email=email).json()["user"]
     response = client.post("/api/auth/login", json={"email": email.upper(), "password": PASSWORD})
     assert response.status_code == 200
@@ -93,10 +101,12 @@ def test_unknown_email_looks_like_a_wrong_password(client, monkeypatch):
             return super().verify(password_hash, password)
 
     monkeypatch.setattr(security, "hasher", Spy())
-    email = new_email()
+    email = make_email()
     sign_up(client, email=email)
     wrong = client.post("/api/auth/login", json={"email": email, "password": "wrong password"})
-    unknown = client.post("/api/auth/login", json={"email": new_email(), "password": "wrong password"})
+    unknown = client.post(
+        "/api/auth/login", json={"email": make_email(), "password": "wrong password"}
+    )
     assert_error(wrong, 401, "bad_login")
     assert_error(unknown, 401, "bad_login")
     assert wrong.json() == unknown.json()
@@ -104,7 +114,7 @@ def test_unknown_email_looks_like_a_wrong_password(client, monkeypatch):
 
 
 def test_dummy_password_opens_nothing(client):
-    body = {"email": new_email(), "password": "no account has this password"}
+    body = {"email": make_email(), "password": "no account has this password"}
     assert_error(client.post("/api/auth/login", json=body), 401, "bad_login")
 
 
@@ -114,7 +124,7 @@ def test_logout(client):
 
 
 def make_token(user_id, key=JWT_SECRET, algorithm="HS256", **changes):
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     claims = {"sub": user_id, "iat": now, "exp": now + timedelta(days=1), **changes}
     return jwt.encode({k: v for k, v in claims.items() if v is not None}, key, algorithm)
 
@@ -124,7 +134,7 @@ def test_bad_tokens(client):
     user_id, token = signed_in["user"]["id"], signed_in["token"]
     head, claims, signature = token.split(".")
     other_claims = make_token("someone-else").split(".")[1]
-    past = datetime.now(timezone.utc) - timedelta(minutes=1)
+    past = datetime.now(UTC) - timedelta(minutes=1)
     bad = {
         "changed claims": f"{head}.{other_claims}.{signature}",
         "changed signature": f"{head}.{claims}.{'A' * len(signature)}",
@@ -173,20 +183,30 @@ def test_eval_budget_may_be_null(client):
     assert get_profile(client, token).json()["default_budget"] is None
 
 
-@pytest.mark.parametrize("changes, code", [
-    ({"allergens": ["peanut", "kiwi"]}, "bad_allergens"),
-    ({"allergens": None}, "bad_allergens"),
-    ({"diet": None}, "bad_diet"),
-    ({"diet": "vegan"}, "bad_diet"),
-    ({"city": "Goa"}, "bad_city"),
-    ({"budget": 10**12}, "bad_budget"),
-])
+@pytest.mark.parametrize(
+    "changes, code",
+    [
+        ({"allergens": ["peanut", "kiwi"]}, "bad_allergens"),
+        ({"allergens": None}, "bad_allergens"),
+        ({"diet": None}, "bad_diet"),
+        ({"diet": "vegan"}, "bad_diet"),
+        ({"city": "Goa"}, "bad_city"),
+        ({"budget": 10**12}, "bad_budget"),
+    ],
+)
 def test_eval_token_refuses_bad_fields(client, changes, code):
     assert_error(client.post("/api/eval/token", json={**EVAL, **changes}), 422, code)
 
 
+def test_eval_allergens_may_be_left_out(client):
+    token = client.post("/api/eval/token", json={"diet": "veg", "city": "Pune"}).json()["token"]
+    assert get_profile(client, token).json()["allergens"] == []
+
+
 def test_eval_token_needs_a_diet(client):
-    assert_error(client.post("/api/eval/token", json={"allergens": [], "city": "Pune"}), 422, "bad_diet")
+    assert_error(
+        client.post("/api/eval/token", json={"allergens": [], "city": "Pune"}), 422, "bad_diet"
+    )
 
 
 def test_every_error_has_the_same_shape(client):
@@ -209,7 +229,11 @@ def test_crash_hides_details(client, monkeypatch):
 
 def test_will_not_start_without_jwt_secret():
     run = subprocess.run(
-        [sys.executable, "-c", "import app.main"], env={**os.environ, "JWT_SECRET": ""}, capture_output=True, text=True
+        [sys.executable, "-c", "import app.main"],
+        cwd=Path(__file__).parents[1],
+        env={**os.environ, "JWT_SECRET": ""},
+        capture_output=True,
+        text=True,
     )
     assert run.returncode != 0
     assert "JWT_SECRET is missing" in run.stderr

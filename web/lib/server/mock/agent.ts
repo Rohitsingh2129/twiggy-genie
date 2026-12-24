@@ -1,6 +1,6 @@
 import { rupees } from "@/lib/format";
 import type { ChatEvent, Dish, ShownPreview } from "@/lib/types";
-import { addToCart, buildPreview, setQuantity, toCart } from "./cart";
+import { addToCart, buildPreview, EXTRA_CONFIRMATION_ABOVE, setQuantity, toCart } from "./cart";
 import { findRestaurant } from "./data";
 import { Failure } from "./failure";
 import { listOrders, placeOrder } from "./orders";
@@ -12,7 +12,7 @@ import { isSpecific, normalise, understand, type Wanted } from "./understand";
  *  same events and keeps the same promise: no order without a confirmed preview. */
 type Events = AsyncGenerator<ChatEvent>;
 
-const PREVIEW_SECONDS = 120;
+const PREVIEW_SECONDS = 300;
 const QUICK_PREVIEW_SECONDS = 8;
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -64,11 +64,11 @@ async function* confirm(account: Account, shown: ShownPreview | undefined, signa
   }
   if (current.checks.some((check) => check.status === "fail")) return yield* say("A safety check failed, so I can't place this order.");
   if (current.requires_extra_confirmation && current.confirmations_received === 0) {
-    current.confirmations_received = 1;
-    current.expires_in_seconds = PREVIEW_SECONDS;
-    current.expires_at = new Date(Date.now() + PREVIEW_SECONDS * 1000).toISOString();
-    yield { type: "preview", ...current };
-    return yield* say(`This is a big one: ${rupees(current.total)}. Say yes once more to place the ${rupees(current.total)} order.`);
+    // A new id, so only a yes to this second question can place the order.
+    const again = buildPreview(account, PREVIEW_SECONDS, 1);
+    yield { type: "preview", ...again };
+    const why = again.extra_reasons.map((reason) => (reason === "large_order" ? `above ${rupees(EXTRA_CONFIRMATION_ABOVE)}` : "over your budget")).join(" and ");
+    return yield* say(`This order is ${why}. Say yes once more to place the ${rupees(again.total)} order.`);
   }
   const order = yield* tool("place_order", { confirmation_id: current.confirmation_id }, () => {
     // The user pressed Stop or lost the connection, so they can't see the result.

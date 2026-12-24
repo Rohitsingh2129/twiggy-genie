@@ -40,7 +40,7 @@ export function SignupPage({ badge }: { badge: ReactNode }) {
   };
 
   return (
-    <AuthShell badge={badge} title="Create an account" intro="Next, you tell Genie where you are and what you can't eat.">
+    <AuthShell badge={badge} title="Create an account" intro="Next, you tell Twiggy where you are and what you can't eat.">
       <form method="post" noValidate onSubmit={signUp} onChange={(event) => setErrors(withoutEdited(errors, event))} className="grid gap-5">
         {problem && <ErrorNote message={problem} />}
         <TextField label="Name" name="name" autoComplete="name" maxLength={60} required error={errors.name} />

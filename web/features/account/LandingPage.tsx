@@ -34,7 +34,7 @@ function Hero() {
       <div aria-hidden="true" className="h-4 border-y border-edge bg-steel-deep" />
       <div className="mx-auto grid max-w-7xl gap-x-16 gap-y-6 px-4 pb-14 lg:grid-cols-[1fr_25rem] xl:grid-cols-[1fr_30rem] lg:grid-rows-[auto_auto_1fr] lg:px-8 lg:pb-24">
         <h1 id="pitch" className="type-wide pt-6 text-[2.5rem] font-extrabold leading-[0.98] sm:text-6xl lg:pt-16 xl:text-[5.25rem]">
-          Say what you feel like. Genie writes the ticket.
+          Twiggy delivers. Just tell Genie what you feel like.
         </h1>
         <ExampleRequest />
         <div className="max-lg:mt-4 lg:col-start-2 lg:row-span-3 lg:row-start-1"><ExampleTicket /></div>

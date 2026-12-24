@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { TicketPaper } from "@/components/ui/TicketPaper";
 import { clockTime, rupees } from "@/lib/format";
-import type { Preview } from "@/lib/types";
+import type { Alternative, Preview } from "@/lib/types";
 import type { ChatState } from "@/state/chat-reducer";
 import { useCart } from "@/state/cart";
 import { useChat } from "@/state/chat";
@@ -17,7 +17,7 @@ import { useSecondsLeft } from "./useSecondsLeft";
 import { useTicketChat } from "./useTicketChat";
 
 const PROBLEM: Record<NonNullable<ChatState["previewProblem"]>, string> = {
-  rejected: "Genie turned this preview down because it was out of date. Nothing was ordered.",
+  rejected: "Twiggy turned this preview down because it was out of date. Nothing was ordered.",
   checking: "The reply was cut off. Checking whether your order was placed.",
   not_placed: "The reply was cut off, and this order isn't in your orders.",
   unknown: "The reply was cut off, and we couldn't check whether your order was placed. Look in your orders before you try again.",
@@ -73,8 +73,25 @@ export function PreviewSlip({ preview }: { preview: Preview }) {
         <dt className="text-aubergine-soft">Arrives in</dt><dd>About {preview.eta_minutes} minutes</dd>
       </dl>
       <SafetyReceipt checks={preview.checks} />
+      {canPlace && preview.alternatives.length > 0 && <Alternatives alternatives={preview.alternatives} />}
       {canPlace && <ConfirmButtons preview={preview} onChange={changeSomething} />}
     </TicketPaper>
+  );
+}
+
+/** Swaps the server worked out. To use one, the user tells Genie. */
+function Alternatives({ alternatives }: { alternatives: Alternative[] }) {
+  return (
+    <section className="mt-5">
+      <h3 className="border-b-2 border-aubergine pb-1 text-lg">To stay within budget</h3>
+      <ul>
+        {alternatives.map(({ dish_id, name, quantity, replaces, new_total }) => (
+          <li key={dish_id} className="border-b border-dashed border-rule py-2 leading-snug wrap-any">
+            {quantity} × <span className="font-semibold">{name}</span> instead of {replaces.name}. New total {rupees(new_total)}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

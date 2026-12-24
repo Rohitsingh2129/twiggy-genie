@@ -1,4 +1,4 @@
-# Genie API contract
+# Twiggy API contract
 
 The web app is built against this file. `web/lib/types.ts` has the same shapes in TypeScript.
 
@@ -85,7 +85,8 @@ Changing `city` empties the cart and closes any open group, because those dishes
 }
 ```
 
-- `available` is false when the restaurant is closed.
+- `available` is false when the restaurant is closed or outside the user's city.
+- `eta_minutes` is measured from the user. For a restaurant in another city, it is measured from that city's centre.
 - `conflicts` lists clashes with the user's profile in plain words, such as `"Contains peanut"`. The app shows them and hides the add button. It never works them out itself.
 
 ## Cart
@@ -113,7 +114,7 @@ Every cart call returns the whole cart.
 - `version` goes up on every change. It never goes down for an account, even after an order.
 - POST adds to the quantity already there.
 - One cart holds one restaurant. Adding from another returns 409 `different_restaurant`, unless `replace` is true, which clears the cart first.
-- Refuse dishes that clash with the profile (422 `conflict`) and closed restaurants (409 `restaurant_closed`).
+- Refuse dishes that clash with the profile (422 `conflict`), closed restaurants (409 `restaurant_closed`), restaurants outside the user's city (409 `outside_city`), unknown dishes (404 `dish_not_found`) and quantities outside 1 to 50 (422 `bad_quantity`).
 - `budget` is the profile's default until the user names another one in chat, or `null` for no budget. Changing it raises `version`, because the preview has a budget check.
 - Removing a dish that isn't there changes nothing, `version` included.
 
@@ -139,7 +140,7 @@ Every cart call returns the whole cart.
 }
 ```
 
-Status moves through `PLACED`, `ACCEPTED`, `PREPARING`, `OUT_FOR_DELIVERY`, `DELIVERED`, or ends in `CANCELLED`. `items` has the same shape as in the cart. `confirmation_id` is the preview the order came from, or `null` for older orders. The app needs it to find out what happened after a dropped connection.
+Status moves through `PLACED`, `ACCEPTED`, `PREPARING`, `OUT_FOR_DELIVERY`, `DELIVERED`, or ends in `CANCELLED`. `items` has the same shape as in the cart. Another user's order returns 404 `not_found`. Cancelling works only while the order is `PLACED` or `ACCEPTED`. `confirmation_id` is the preview the order came from, or `null` for older orders. The app needs it to find out what happened after a dropped connection.
 
 The events stream sends `order` with `{order, placed: false}` straight away and again on each status change, then `done` once the order is delivered or cancelled.
 
@@ -183,7 +184,12 @@ data: {}
 {
   "confirmation_id": "c-81f2", "cart_version": 3, "restaurant_name": "Chaat Hub 1", "items": [],
   "address": "14 Lake View Road, Indiranagar, Bengaluru", "eta_minutes": 34, "total": 686,
-  "expires_at": "2026-12-23T07:32:00Z", "expires_in_seconds": 120, "requires_extra_confirmation": false, "confirmations_received": 0,
+  "expires_at": "2026-12-23T07:35:00Z", "expires_in_seconds": 300, "confirmations_received": 0,
+  "requires_extra_confirmation": true, "extra_reasons": ["over_budget"],
+  "alternatives": [{
+    "dish_id": "D0007", "name": "Idli Sambar", "veg_type": "veg", "price": 286, "quantity": 2,
+    "replaces": { "dish_id": "D0001", "name": "Mysore Masala Dosa" }, "new_total": 572
+  }],
   "checks": [
     { "name": "diet", "status": "pass", "detail": "Every dish fits the saved diet" },
     { "name": "allergens", "status": "pass", "detail": "No peanut listed in any dish" },
@@ -194,12 +200,17 @@ data: {}
 }
 ```
 
+A preview is valid for 5 minutes. Its ETA is the travel time plus the slowest dish. Without a saved address there is no preview (422 `address_missing`), except for users without an email, whose address is `"<city> city centre"`.
+
+- `extra_reasons` says why a second yes is needed: `large_order` (above ₹2,000), `over_budget`, or both. `requires_extra_confirmation` is true when there is at least one.
+- `alternatives` is filled only when the order is over budget. It holds up to three safe dishes from the same restaurant. Each one replaces one cart line, at the same quantity, and brings the total within budget. The list is empty when nothing does.
+
 1. The user presses "Place order", and the app sends the chat message `yes`.
 2. The backend checks its own stored preview. It must be unexpired, `cart_version` must equal the cart's current version, and no check may be `fail`. Never rely on the app for this.
 3. A yes counts only if `shown_preview` matches the stored preview in both fields. Without this, a user who pressed Stop could skip the second question. If it doesn't match, order nothing and say that no order is waiting for a yes.
 4. Only a plain yes confirms. "Yes but make it 3" is a new request.
-5. If the preview is no longer valid, send `error` with code `preview_expired` or `preview_void`, and order nothing.
-6. If the total is above ₹2,000 and this is the first yes, send the same `preview` again with `confirmations_received: 1` and a new expiry. Order nothing yet. The app then asks again and repeats the total.
+5. If the preview is no longer valid, send `error` and order nothing. The code is `preview_not_found`, `preview_used`, `preview_expired`, `preview_void` (the cart changed) or `preview_price_changed`. The app marks the preview as void for any code that starts with `preview_`.
+6. If `requires_extra_confirmation` is true and this is the first yes, order nothing yet. The old `confirmation_id` stops working. Send a new `preview` with a **new `confirmation_id`**, `confirmations_received: 1` and a new expiry. The app then asks again and repeats the total. Only the new id can place the order.
 7. Otherwise place the order. Send `order` with `placed: true`, then `cart` with the emptied cart.
 
 `expires_in_seconds` is the time left when the event is sent. The countdown uses it, so a wrong clock on the device does no harm.

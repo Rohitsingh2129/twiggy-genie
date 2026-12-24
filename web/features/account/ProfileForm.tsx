@@ -34,7 +34,7 @@ function readForm(form: HTMLFormElement, saved: Profile): { next: Profile; error
     errors: {
       name: next.name ? undefined : "Enter your name.",
       address: next.address ? undefined : "Enter a delivery address.",
-      diet: next.diet ? undefined : "Choose what you eat, so Genie knows which dishes to leave out.",
+      diet: next.diet ? undefined : "Choose what you eat, so Twiggy knows which dishes to leave out.",
       default_budget: isBudgetFine ? undefined : "Enter whole rupees, at least ₹50, or leave it empty.",
     },
   };
@@ -92,7 +92,7 @@ export function ProfileForm({ saved, isWelcome }: { saved: Profile; isWelcome: b
       </Section>
       <Section title="Spending">
         <TextField label="Usual budget per order, in rupees (optional)" name="default_budget" inputMode="numeric" autoComplete="off" className="tabular sm:max-w-xs"
-          defaultValue={saved.default_budget ?? ""} error={errors.default_budget} hint="Genie warns you when an order goes over it." />
+          defaultValue={saved.default_budget ?? ""} error={errors.default_budget} hint="Twiggy warns you when an order goes over it." />
       </Section>
       {problem && <div className="mb-5"><ErrorNote message={problem} /></div>}
       <div className="flex flex-wrap items-center gap-4 border-t-2 border-aubergine pt-5">

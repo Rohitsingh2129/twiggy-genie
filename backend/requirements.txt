@@ -7,3 +7,4 @@ argon2-cffi>=25.1,<26
 PyJWT>=2.15,<3
 pytest>=8
 httpx>=0.29,<1
+ruff>=0.17,<1

@@ -22,7 +22,7 @@ export function GroupPage({ code, badge }: { code: string; badge: ReactNode }) {
   return (
     <>
       <header className="flex min-h-14 items-center justify-between border-b border-rule px-4 lg:px-8">
-        <span className="type-wide text-2xl font-extrabold">Genie</span>{badge}
+        <span className="type-wide text-2xl font-extrabold">Twiggy</span>{badge}
       </header>
       <main className="mx-auto max-w-5xl px-4 py-6 lg:px-8">
         <h1 ref={heading} tabIndex={-1} className="text-3xl outline-none wrap-any">{titleFor(group)}</h1>

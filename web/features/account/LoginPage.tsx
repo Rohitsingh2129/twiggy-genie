@@ -48,7 +48,7 @@ export function LoginPage({ badge, demo, isExpired }: LoginPageProps) {
           <Button disabled={isBusy} onClick={() => logInWith(demo)}>Use the demo account</Button>
         </div>
       )}
-      <p className="mt-6">New to Genie? <Link href="/signup" className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">Create an account</Link></p>
+      <p className="mt-6">New to Twiggy? <Link href="/signup" className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">Create an account</Link></p>
     </AuthShell>
   );
 }

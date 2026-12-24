@@ -19,7 +19,7 @@ const at = (ms: number) => ({ "--at": `${ms}ms` }) as CSSProperties;
 export function ExampleRequest() {
   return (
     <figure className="max-w-xl">
-      <figcaption className="mb-1.5 text-aubergine-soft">You type, for example</figcaption>
+      <figcaption className="mb-1.5 text-aubergine-soft">Genie is Twiggy&apos;s ordering assistant. You type, for example</figcaption>
       <blockquote className="rounded-sm border-2 border-aubergine bg-ticket px-4 py-3 text-xl leading-relaxed sm:text-2xl sm:leading-relaxed">
         {PHRASES.map((phrase, index) => (
           <span key={phrase}>
