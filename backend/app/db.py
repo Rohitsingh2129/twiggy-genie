@@ -14,3 +14,8 @@ DATABASE_URL = os.environ["DATABASE_URL"].replace(
 
 engine = create_engine(DATABASE_URL,pool_pre_ping=True)
 SessionLocal = sessionmaker(engine)
+
+
+def get_db():
+    with SessionLocal() as session:
+        yield session

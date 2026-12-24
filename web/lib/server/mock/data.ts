@@ -54,7 +54,8 @@ export const allergenWords = (allergens: Allergen[]) =>
 
 type Needs = Pick<Profile, "diet" | "allergens">;
 
-export const fitsDiet = (dish: RawDish, needs: Needs) => DIET_ALLOWS[needs.diet](dish);
+/** Until a diet is chosen, no dish counts as suitable. */
+export const fitsDiet = (dish: RawDish, needs: Needs) => needs.diet !== null && DIET_ALLOWS[needs.diet](dish);
 export const clashingAllergens = (dish: RawDish, needs: Needs) =>
   dish.allergens.filter((allergen) => needs.allergens.includes(allergen));
 
@@ -62,7 +63,7 @@ export function conflictsFor(dish: RawDish, needs: Needs): string[] {
   const clashes = clashingAllergens(dish, needs);
   return [
     ...(clashes.length ? [`Contains ${allergenWords(clashes)}`] : []),
-    ...(fitsDiet(dish, needs) ? [] : [`Not ${DIET_NAME[needs.diet]}`]),
+    ...(fitsDiet(dish, needs) ? [] : [needs.diet ? `Not ${DIET_NAME[needs.diet]}` : "Choose what you eat in your profile first"]),
   ];
 }
 

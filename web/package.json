@@ -12,6 +12,8 @@
   "dependencies": {
     "@fontsource-variable/anek-devanagari": "^5.3.1",
     "@fontsource-variable/anek-latin": "^5.3.1",
+    "@neon/config": "^1.19.0",
+    "@neon/env": "^2.1.32",
     "motion": "^15.0.3",
     "next": "^16.5.3",
     "react": "^19.3.1",

@@ -1,0 +1,117 @@
+import re
+from typing import Annotated
+
+from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints
+
+DIETS = ["veg", "jain", "eggetarian", "nonveg"]
+ALLERGENS = ["dairy", "gluten", "soy", "peanut", "tree_nut", "egg", "shellfish"]
+CITIES = ["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Chennai", "Pune"]
+
+
+def one_of(allowed: list[str]) -> BeforeValidator:
+    """Ignores capitals, spaces, hyphens and underscores. Refuses anything not in the list."""
+
+    def simplify(text: str) -> str:
+        return re.sub(r"[\s_-]", "", text).lower()
+
+    known = {simplify(value): value for value in allowed}
+
+    def find(value: object) -> str:
+        if not isinstance(value, str) or simplify(value) not in known:
+            raise ValueError("unknown value")
+        return known[simplify(value)]
+
+    return BeforeValidator(find)
+
+
+def in_list_order(allergens: list[str]) -> list[str]:
+    """Also removes repeats."""
+    return [allergen for allergen in ALLERGENS if allergen in allergens]
+
+
+# The patterns refuse the zero character, which Postgres can't store.
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60, pattern=r"^[^\x00]+$")]
+Address = Annotated[str, StringConstraints(strip_whitespace=True, max_length=200, pattern=r"^[^\x00]*$")]
+Email = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True, to_lower=True, max_length=254, pattern=r"^[^\s@\x00]+@[^\s@\x00]+\.[^\s@\x00]+$"
+    ),
+]
+Diet = Annotated[str, one_of(DIETS)]
+City = Annotated[str, one_of(CITIES)]
+Allergens = Annotated[list[Annotated[str, one_of(ALLERGENS)]], AfterValidator(in_list_order)]
+Budget = Annotated[int, Field(ge=50, le=1_000_000)]
+
+
+class SignupBody(BaseModel):
+    name: Name
+    email: Email
+    password: Annotated[str, Field(min_length=8)]
+
+
+class LoginBody(BaseModel):
+    email: Email
+    password: str
+
+
+class EvalBody(BaseModel):
+    diet: Diet
+    allergens: Allergens
+    city: City
+    budget: Budget | None = None
+
+
+class ProfileBody(BaseModel):
+    """Every field must be sent. An email is ignored, because it can't be changed."""
+
+    name: Name
+    address: Address
+    city: City
+    diet: Diet
+    allergens: Allergens
+    default_budget: Budget | None
+
+
+class UserOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    name: str
+    email: str
+
+
+class SignedIn(BaseModel):
+    token: str
+    user: UserOut
+
+
+class ProfileOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    name: str
+    email: str | None  # null only for eval users
+    address: str
+    city: str
+    diet: str | None  # null until the user chooses one
+    allergens: list[str]
+    default_budget: int | None
+
+
+BUDGET_ERROR = ("bad_budget", "Enter a budget from ₹50 to ₹10,00,000, or leave it empty.")
+
+# What the user reads when a field is missing or wrong.
+FIELD_ERRORS = {
+    "name": ("bad_name", "Enter a name of up to 60 characters."),
+    "email": ("bad_email", "Enter an email address like name@example.com."),
+    "password": ("weak_password", "Use a password with at least 8 characters."),
+    "address": ("bad_address", "Enter an address of up to 200 characters."),
+    "city": ("bad_city", f"Choose one of these cities: {', '.join(CITIES)}."),
+    "diet": ("bad_diet", "Choose what you eat: veg, Jain, eggetarian or non-veg."),
+    "allergens": (
+        "bad_allergens",
+        f"Choose allergens only from this list: {', '.join(ALLERGENS).replace('_', ' ')}.",
+    ),
+    "budget": BUDGET_ERROR,
+    "default_budget": BUDGET_ERROR,
+}

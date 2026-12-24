@@ -74,7 +74,7 @@ export function createAccount(name: string, email: string, password: string): Ac
     passwordHash: scryptSync(password, salt, 32),
     profile: {
       name, email: email.toLowerCase(), address: "", city: "Bengaluru",
-      diet: "nonveg", allergens: [], default_budget: null,
+      diet: null, allergens: [], default_budget: null,
     },
     cart: { version: 0, lines: [], budget: null, groupCode: null },
     preview: null,

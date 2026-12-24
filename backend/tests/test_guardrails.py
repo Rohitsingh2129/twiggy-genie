@@ -36,3 +36,6 @@ def test_allergens_block_every_diet():
 def test_unknown_diet_stops():
     with pytest.raises(ValueError):
         dish_conflicts("vegan", [], dish())
+
+def test_no_diet_chosen_blocks_everything():
+    assert dish_conflicts(None, [], dish()) != []

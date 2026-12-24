@@ -23,7 +23,8 @@ export interface Profile {
   email: string;
   address: string;
   city: City;
-  diet: Diet;
+  /** Null until the user chooses one, which means the profile isn't finished. */
+  diet: Diet | null;
   allergens: Allergen[];
   /** Whole rupees per order, or null for no budget. */
   default_budget: number | null;

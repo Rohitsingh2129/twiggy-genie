@@ -4,13 +4,14 @@ import { ALLERGENS, DIETS, type Allergen, type Diet } from "@/lib/types";
 
 const LEGEND = "mb-2 font-semibold";
 
-export function DietChoice({ chosen }: { chosen: Diet }) {
+export function DietChoice({ chosen, error }: { chosen: Diet | null; error?: string }) {
   return (
-    <fieldset aria-describedby="diet-note">
+    <fieldset aria-describedby={error ? "diet-error diet-note" : "diet-note"}>
       <legend className={LEGEND}>What do you eat?</legend>
       <div className="flex flex-wrap gap-2">
-        {DIETS.map((diet) => <ChoiceChip key={diet} type="radio" name="diet" value={diet} label={DIET_LABEL[diet]} defaultChecked={diet === chosen} />)}
+        {DIETS.map((diet) => <ChoiceChip key={diet} type="radio" name="diet" value={diet} required label={DIET_LABEL[diet]} defaultChecked={diet === chosen} />)}
       </div>
+      {error && <p id="diet-error" className="mt-2 text-rani-ink">{error}</p>}
       <p id="diet-note" className="mt-2 text-aubergine-soft">Jain means dishes the restaurant marks as Jain friendly. Non-vegetarian means everything.</p>
     </fieldset>
   );

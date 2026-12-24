@@ -46,6 +46,7 @@ export function createGroup(account: Account, restaurantId: string): GroupOrder 
     throw new Failure(409, "different_restaurant", `Your ticket has dishes from ${cart.restaurant_name}. Clear it first.`);
   }
   const { name, diet, allergens } = account.profile;
+  if (!diet) throw new Failure(422, "bad_diet", "Choose what you eat in your profile first.");
   const host: GroupMember = { id: randomUUID(), name, diet, allergens, is_host: true };
   const group: Group = {
     code: randomBytes(4).toString("hex").toUpperCase(), hostId: account.id,

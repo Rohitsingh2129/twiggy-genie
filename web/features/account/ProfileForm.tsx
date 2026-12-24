@@ -24,7 +24,7 @@ function readForm(form: HTMLFormElement, saved: Profile): { next: Profile; error
     name: text("name"),
     address: text("address"),
     city: text("city") as City,
-    diet: text("diet") as Diet,
+    diet: (text("diet") || null) as Diet | null,
     allergens: data.getAll("allergens") as Allergen[],
     default_budget: budget ? Number(budget) : null,
   };
@@ -34,6 +34,7 @@ function readForm(form: HTMLFormElement, saved: Profile): { next: Profile; error
     errors: {
       name: next.name ? undefined : "Enter your name.",
       address: next.address ? undefined : "Enter a delivery address.",
+      diet: next.diet ? undefined : "Choose what you eat, so Genie knows which dishes to leave out.",
       default_budget: isBudgetFine ? undefined : "Enter whole rupees, at least ₹50, or leave it empty.",
     },
   };
@@ -86,7 +87,7 @@ export function ProfileForm({ saved, isWelcome }: { saved: Profile; isWelcome: b
         </SelectField>
       </Section>
       <Section title="Food">
-        <DietChoice chosen={saved.diet} />
+        <DietChoice chosen={saved.diet} error={errors.diet} />
         <AllergenChoice chosen={saved.allergens} />
       </Section>
       <Section title="Spending">

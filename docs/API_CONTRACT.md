@@ -47,6 +47,8 @@ Reply with `application/json`, or `text/event-stream` for the two streams. Next.
 
 Profile. `diet` is `veg`, `jain`, `eggetarian` or `nonveg`. `allergens` holds any of `dairy`, `gluten`, `soy`, `peanut`, `tree_nut`, `egg`, `shellfish`. `address` is `""` until the user fills it in. `email` cannot be changed. `default_budget` is `null` for no budget, and otherwise at least 50.
 
+`diet` is `null` after signup, which means the profile is not finished. The app then leads to the profile form, and `PUT` refuses a missing or null diet (422 `bad_diet`). Never treat null as "eats everything": until a diet is chosen, no dish counts as suitable.
+
 Changing `city` empties the cart and closes any open group, because those dishes can't be delivered in the new city. Any profile change raises the cart `version`, so an open preview becomes void.
 
 ```json

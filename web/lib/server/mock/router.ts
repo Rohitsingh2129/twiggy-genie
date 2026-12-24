@@ -57,6 +57,7 @@ function saveProfile(account: Account, body: Body): Profile {
   const next = body as unknown as Profile;
   if (!String(next.name ?? "").trim()) throw new Failure(422, "name_missing", "Enter your name.");
   if (!String(next.address ?? "").trim()) throw new Failure(422, "address_missing", "Enter a delivery address.");
+  if (!next.diet || !DIETS.includes(next.diet)) throw new Failure(422, "bad_diet", "Choose what you eat: veg, Jain, eggetarian or non-veg.");
   const budget = next.default_budget;
   if (budget !== null && (!Number.isInteger(budget) || budget < 50)) throw new Failure(422, "bad_budget", "Enter a budget of at least ₹50, or leave it empty.");
   // Dishes from one city can't be delivered in another.
@@ -67,7 +68,7 @@ function saveProfile(account: Account, body: Body): Profile {
   Object.assign(account.profile, {
     name: next.name.trim().slice(0, 60), address: next.address.trim().slice(0, 200), default_budget: budget,
     city: CITIES.includes(next.city) ? next.city : account.profile.city,
-    diet: DIETS.includes(next.diet) ? next.diet : account.profile.diet,
+    diet: next.diet,
     allergens: ALLERGENS.filter((allergen) => next.allergens?.includes(allergen)),
   });
   account.cart.budget = budget;

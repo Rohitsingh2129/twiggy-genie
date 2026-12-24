@@ -1,6 +1,8 @@
 DIETS={"veg","jain","eggetarian","nonveg"}
 
 def dish_conflicts(diet, allergens,dish):
+    if diet is None:
+        return ["Choose your diet in your profile first"]
     if diet not in DIETS:
         raise ValueError(f"Unknown diet: {diet}")
     conflicts=[]
