@@ -89,6 +89,10 @@ class QuantityBody(BaseModel):
     quantity: StrictInt
 
 
+class PlaceBody(BaseModel):
+    confirmation_id: RecordId
+
+
 class ShownPreview(BaseModel):
     confirmation_id: RecordId
     confirmations_received: StrictInt
@@ -152,6 +156,10 @@ FIELD_ERRORS = {
     "city": ("bad_city", f"Choose one of these cities: {', '.join(CITIES)}."),
     "diet": ("bad_diet", "Choose what you eat: veg, Jain, eggetarian or non-veg."),
     "allergens": (
+        "bad_allergens",
+        f"Choose allergens only from this list: {', '.join(ALLERGENS).replace('_', ' ')}.",
+    ),
+    "exclude_allergens": (
         "bad_allergens",
         f"Choose allergens only from this list: {', '.join(ALLERGENS).replace('_', ' ')}.",
     ),

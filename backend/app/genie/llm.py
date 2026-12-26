@@ -58,9 +58,8 @@ class Models:
                 if delay is not None:
                     await asyncio.sleep(delay * uniform(0.5, 1.5))
                 continue
-            usage = answer.usage_metadata or {}
-            record.input_tokens += usage.get("input_tokens", 0)
-            record.output_tokens += usage.get("output_tokens", 0)
+            name = getattr(model, "model", "unknown").removeprefix("models/")
+            record.add_usage(name, answer.usage_metadata or {})
             if answer.tool_calls or answer.text.strip():
                 return answer
         return None

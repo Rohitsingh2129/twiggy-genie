@@ -79,7 +79,7 @@ def start_chat(url):
             assert reply.status_code == 200, reply.text
             assert reply.headers["content-type"].startswith("text/event-stream")
             events = read_stream(reply.text)
-            assert events[-1] == ("done", {})
+            assert events[-1][0] == "done"
             return events
 
         send.model = model
@@ -126,7 +126,7 @@ def add_and_preview(dish, quantity=1, **preview):
 def test_act_then_yes(db, make_user, menu, start_chat):
     user, dish = make_user(), menu[0]
     search = use(("search_restaurants", {"query": dish.name, "max_price": 900}))
-    send = start_chat(user, search, add_and_preview(dish, budget=900), "Say yes to order it.")
+    send = start_chat(user, search, add_and_preview(dish, budget=900))
     events = send(f"{dish.name} under 900")
     assert get_names(events) == [
         *("tool_start", "tool_end"),
@@ -158,7 +158,7 @@ def test_act_then_yes(db, make_user, menu, start_chat):
 
 def test_no_closes_the_preview(db, make_user, menu, start_chat):
     user = make_user()
-    send = start_chat(user, add_and_preview(menu[0]), "Say yes to order it.")
+    send = start_chat(user, add_and_preview(menu[0]))
     preview = get_event(send("the cheapest dish"), "preview")
     events = send("no thanks", preview)
     assert get_names(events) == ["preview_closed", "text_delta", "done"]
@@ -170,7 +170,7 @@ def test_no_closes_the_preview(db, make_user, menu, start_chat):
 def test_yes_but_is_a_new_request(db, make_user, menu, start_chat):
     user, dish = make_user(), menu[0]
     change = use(("update_cart_item", {"dish_id": dish.id, "quantity": 3}), ("preview_order", {}))
-    send = start_chat(user, add_and_preview(dish), "Say yes.", change, "Three now. Say yes.")
+    send = start_chat(user, add_and_preview(dish), change)
     first = get_event(send("the cheapest dish"), "preview")
     second = get_event(send("yes but make it 3", first), "preview")
     assert second["items"][0]["quantity"] == 3
@@ -183,7 +183,7 @@ def test_yes_but_is_a_new_request(db, make_user, menu, start_chat):
 
 def test_second_yes(db, make_user, menu, start_chat):
     user, dish = make_user(), menu[0]
-    send = start_chat(user, add_and_preview(dish, 2000 // dish.price + 1), "Say yes.")
+    send = start_chat(user, add_and_preview(dish, 2000 // dish.price + 1))
     first = get_event(send("lots of the cheapest dish"), "preview")
     events = send("yes", first)
     second = get_event(events, "preview")
@@ -202,7 +202,7 @@ def test_second_yes(db, make_user, menu, start_chat):
 
 def test_yes_needs_the_shown_preview(db, make_user, menu, start_chat):
     user = make_user()
-    send = start_chat(user, add_and_preview(menu[0]), "Say yes.")
+    send = start_chat(user, add_and_preview(menu[0]))
     preview = get_event(send("the cheapest dish"), "preview")
     for shown in (None, {**preview, "confirmation_id": "another"}):
         events = send("yes", shown)
@@ -214,7 +214,7 @@ def test_yes_needs_the_shown_preview(db, make_user, menu, start_chat):
 @pytest.mark.parametrize("problem", ["preview_expired", "preview_void", "closed"])
 def test_a_preview_that_stopped_being_valid(db, make_user, menu, start_chat, problem):
     user = make_user()
-    send = start_chat(user, add_and_preview(menu[0]), "Say yes.")
+    send = start_chat(user, add_and_preview(menu[0]))
     preview = get_event(send("the cheapest dish"), "preview")
     if problem == "preview_expired":
         db.execute(
@@ -241,7 +241,8 @@ def test_clarify_ends_the_turn(make_user, start_chat):
     question = {"question": "What are you in the mood for?", "options": ["Dosa", "Biryani"]}
     send = start_chat(make_user(), use(("ask_user", question), ("view_cart", {})), "Dosa it is.")
     events = send("something nice")
-    assert events == [("clarify", question), ("done", {})]
+    assert events[0] == ("clarify", question)
+    assert get_names(events) == ["clarify", "done"]
     assert get_names(send("Dosa")) == ["text_delta", "done"]
     history = send.model.prompts[-1]
     answered = {it.tool_call_id for it in history if isinstance(it, ToolMessage)}
@@ -304,9 +305,7 @@ def test_chat_allergies_are_enforced_in_code(db, make_user, start_chat):
 def test_a_new_allergy_closes_the_preview_and_blocks_the_cart(db, make_user, start_chat):
     user = make_user()
     unsafe = find_dish(db, Dish.allergens.contains(["peanut"]))
-    send = start_chat(
-        user, add_and_preview(unsafe), "Say yes.", use(("preview_order", {})), "Remove it first."
-    )
+    send = start_chat(user, add_and_preview(unsafe), use(("preview_order", {})), "Remove it first.")
     preview = get_event(send(unsafe.name), "preview")
     events = send("wait, I'm allergic to peanuts", preview)
     assert "preview_closed" in get_names(events) and "preview" not in get_names(events)
@@ -317,7 +316,7 @@ def test_a_new_allergy_closes_the_preview_and_blocks_the_cart(db, make_user, sta
 
 def test_two_users_with_the_same_conversation_id(db, make_user, menu, start_chat):
     first, second = make_user(), make_user()
-    send = start_chat(first, add_and_preview(menu[0]), "Say yes.")
+    send = start_chat(first, add_and_preview(menu[0]))
     send_other = start_chat(second, "Hello.")
     preview = get_event(send("the cheapest dish, secret word"), "preview")
     assert "no order waiting" in get_text(send_other("yes", preview))
@@ -341,7 +340,7 @@ def test_place_order_is_never_offered_or_run(db, make_user, menu, start_chat):
     cart.add_item(db, user, menu[0].id, 1)
     sneaky = use(("place_order", {"confirmation_id": "c-1"}))
     send = start_chat(user, use(("preview_order", {})), sneaky, "Your order has been placed!")
-    events = send("preview my order")
+    events = send("can you preview my order?")
     for offered in send.model.offered:
         assert "place_order" not in offered
         assert {"search_restaurants", "add_to_cart", "ask_user"} <= offered
@@ -352,8 +351,10 @@ def test_place_order_is_never_offered_or_run(db, make_user, menu, start_chat):
 
 def test_the_model_sees_only_what_it_needs(db, make_user, menu, start_chat):
     search = use(("search_restaurants", {}))
-    send = start_chat(make_user(), search, add_and_preview(menu[0]), "Say yes.")
-    preview = get_event(send("the cheapest dish"), "preview")
+    send = start_chat(make_user(), search, add_and_preview(menu[0]), "Mild. Say yes.")
+    events = send("the cheapest dish, is it spicy?")
+    assert get_text(events) == "Mild. Say yes."
+    preview = get_event(events, "preview")
     seen = str(send.model.prompts[-1])
     assert preview["confirmation_id"] not in seen and "expires_at" not in seen
     result = next(it for it in send.model.prompts[1] if isinstance(it, ToolMessage))
@@ -392,6 +393,38 @@ def test_model_failures(make_user, genie):
     assert all(events[-1]["type"] == "done" for events, _ in (retried, fell_back, failed, unset))
 
 
+def test_a_clean_preview_needs_no_second_opinion(db, make_user, menu, start_chat):
+    dish = menu[-1]
+    send = start_chat(make_user(), add_and_preview(dish, 2, budget=dish.price * 2 - 1))
+    events = send("do plate sabse mehnga wala chahiye")
+    text = get_text(events)
+    assert len(send.model.prompts) == 1
+    assert f"2 × {dish.name}" in text and f"{dish.price * 2:,}" in text
+    assert "budget se zyada" in text and "haan boliye" in text
+    swap = get_event(events, "preview")["alternatives"][0]
+    assert swap["name"] in text
+
+
+def test_a_second_search_is_explained_by_the_model(make_user, menu, start_chat):
+    dish = menu[0]
+    searches = [use(("search_restaurants", {"query": query})) for query in ("pizza", dish.name)]
+    send = start_chat(make_user(), *searches, add_and_preview(dish), "No pizza, but this fits.")
+    assert get_text(send("pizza")) == "No pizza, but this fits."
+
+
+def test_usage_is_only_for_users_without_an_email(make_user, start_chat):
+    def answer():
+        usage = {"input_tokens": 7, "output_tokens": 2, "total_tokens": 9}
+        return AIMessage("Hi.", usage_metadata=usage)
+
+    usage = get_event(start_chat(make_user(), answer())("hello"), "done")["usage"]
+    assert usage["tokens_by_model"] == {"unknown": {"input": 7, "cached_input": 0, "output": 2}}
+    assert (usage["llm_requests"], usage["tool_calls"]) == (1, 0)
+    assert usage["duration_ms"] > 0
+    known = make_user(email="usage@example.invalid", address="1 Rd")
+    assert get_event(start_chat(known, answer())("hello"), "done") == {}
+
+
 def test_time_limit(make_user, start_chat, monkeypatch):
     monkeypatch.setattr("app.genie.turn.TURN_SECONDS", 3)
     send = start_chat(make_user(), lambda: asyncio.sleep(30))
@@ -400,7 +433,7 @@ def test_time_limit(make_user, start_chat, monkeypatch):
 
 def test_an_order_that_cannot_be_confirmed(db, make_user, menu, start_chat, monkeypatch):
     user, call = make_user(), Twiggy.call
-    send = start_chat(user, add_and_preview(menu[0]), "Say yes.")
+    send = start_chat(user, add_and_preview(menu[0]))
     preview = get_event(send("the cheapest dish"), "preview")
 
     async def lose_the_reply(self, name, values):
@@ -420,7 +453,7 @@ def test_an_order_that_cannot_be_confirmed(db, make_user, menu, start_chat, monk
 
 def test_a_browser_that_left_gets_no_order(db, make_user, menu, start_chat, genie):
     user = make_user()
-    send = start_chat(user, add_and_preview(menu[0]), "Say yes.")
+    send = start_chat(user, add_and_preview(menu[0]))
     preview = get_event(send("the cheapest dish"), "preview")
 
     async def has_left():

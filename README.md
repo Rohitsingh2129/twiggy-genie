@@ -77,7 +77,19 @@ ruff format --check .
 
 Conversations are kept in Postgres, in tables made by `scripts/setup_genie.py`. Each message logs its tool calls, tokens and time as one line that starts with `turn`.
 
-`run_turn` in `app/genie/turn.py` runs a message without the web route, for example from an eval script.
+## Run the evals
+
+`evals/run_evals.py` sends the 40 requests in `data/intents.json` to a running server, as the web app would, and judges the answers from the raw data files. Start the server, then run this from `backend/`:
+
+```bash
+python evals/run_evals.py --base-url http://127.0.0.1:8000
+```
+
+- `--ids 1,4,6` or `--limit 5` runs only some of them
+- `--delay 4` waits that many seconds before each message, for the free Gemini limit
+- `--resume` continues a run that stopped
+
+Each run is saved in `evals/results/` as JSON and Markdown, and old runs are never replaced. Prices are in `evals/prices.json`. Every intent makes a test user, which stays in the database.
 
 ## Get a test token
 
@@ -102,7 +114,7 @@ curl -s http://localhost:8000/api/eval/token -H "Content-Type: application/json"
 - `city`: `Bengaluru`, `Mumbai`, `Delhi`, `Hyderabad`, `Chennai` or `Pune`
 - `budget`: optional, in rupees
 
-The endpoint needs no login, so don't leave it open on a public server. Treat a token like a password.
+Treat a token like a password.
 
 ## Connect MCP Inspector
 
@@ -153,3 +165,9 @@ The user always comes from the token. No tool takes a user id.
 | `cancel_order` | `order_id` | Cancels an order before the kitchen starts, the latest by default |
 
 A `confirmation_id` works once, for 5 minutes, and only while the cart stays the same. An order above ₹2,000 or over the budget needs a second yes with a new id.
+
+## Known limits
+
+- `POST /api/eval/token` gives a token to anyone, because the project brief requires it. Each token is a new test user, and can't reach anyone else's data.
+- Logging out doesn't cancel a token. It works until it expires, after 7 days.
+- An allergy mentioned in chat can't be taken back in that chat. Start a new chat instead.

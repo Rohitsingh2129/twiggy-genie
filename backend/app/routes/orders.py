@@ -1,4 +1,4 @@
-"""Reading and cancelling only. Previews and new orders happen in the chat, through the agent."""
+"""Reading and cancelling only. New orders come from the checkout routes or from the chat."""
 
 from fastapi import APIRouter
 

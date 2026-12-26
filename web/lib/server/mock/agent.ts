@@ -40,7 +40,7 @@ const brief = (dishes: Dish[]) => dishes.map(({ id, name, restaurant_name, price
 async function* preview(account: Account, seconds: number): Events {
   if (!account.cart.lines.length) return yield* say("Your ticket is empty, so there's nothing to preview yet. Tell me what you'd like to eat.");
   if (!account.profile.address) return yield* say("I need a delivery address first. Add one in your profile, then ask me again.");
-  const built = yield* tool("create_preview", { cart_version: account.cart.version }, () => {
+  const built = yield* tool("preview_order", { cart_version: account.cart.version }, () => {
     const value = buildPreview(account, seconds);
     return { value, summary: `Checked the ticket, total ${rupees(value.total)}`, output: { total: value.total, checks: value.checks } };
   });
@@ -102,7 +102,7 @@ async function* search(account: Account, wanted: Wanted, message: string): Event
     return yield* say(`${restaurant.name} is in ${restaurant.city}, and you're in ${account.profile.city}. Want something closer?`);
   }
   if (restaurant && !restaurant.is_open) {
-    yield* tool("get_restaurant", { restaurant_id: restaurant.id }, () => ({
+    yield* tool("get_menu", { restaurant_id: restaurant.id }, () => ({
       value: null, summary: `Checked ${restaurant.name}, closed right now`, output: { id: restaurant.id, is_open: false },
     }));
     yield* say(`${restaurant.name} is closed right now. These ${restaurant.cuisine} places are open.`);
@@ -115,7 +115,7 @@ async function* search(account: Account, wanted: Wanted, message: string): Event
     yield { type: "cart", cart: toCart(account) };
   }
   const input = { query: wanted.keywords.join(" ") || wanted.cuisine, max_price: wanted.maxPrice, max_eta: wanted.maxEta, diet: account.profile.diet, avoid: [...new Set([...account.profile.allergens, ...wanted.avoid])], city: account.profile.city };
-  const result = yield* tool("search_dishes", input, () => {
+  const result = yield* tool("search_restaurants", input, () => {
     const value = searchDishes(account.profile, wanted);
     return { value, summary: `Searched ${describeSearch(wanted)}, ${value.total} found${value.unsafe.length ? `, ${value.unsafe.length} left out` : ""}`, output: { total: value.total, dishes: brief(value.found) } };
   });

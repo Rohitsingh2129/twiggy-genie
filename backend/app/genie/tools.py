@@ -73,6 +73,7 @@ class Turn:
     record: TurnRecord
     refused: set[str] = field(default_factory=set)
     found_dishes: list[dict] = field(default_factory=list)
+    preview: dict | None = None
     has_changed_cart: bool = False
     is_placing: bool = False
 
@@ -247,6 +248,7 @@ async def show_preview(turn: Turn, memory: Memory, preview: dict) -> list[dict]:
     memory["preview"] = pick(
         preview, ["confirmation_id", "confirmations_received", "cart_version", "expires_at"]
     )
+    turn.preview = preview
     return [*events, {"type": "preview", **preview}]
 
 
@@ -331,6 +333,18 @@ async def run_tool(
     for event in outcome.events:
         turn.emit(event)
     return outcome
+
+
+def says_enough(turn: Turn) -> bool:
+    """Whether the preview tells the whole story, so the LLM needn't be asked to describe it."""
+    calls = turn.record.tool_calls
+    names = [call["name"] for call in calls]
+    return (
+        turn.preview is not None
+        and names[-1] == "preview_order"
+        and names.count("search_restaurants") <= 1
+        and all(call["ok"] for call in calls)
+    )
 
 
 async def use_tool(turn: Turn, memory: Memory, name: str, values: dict) -> str:

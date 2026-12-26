@@ -1,9 +1,15 @@
 const RUNNING: Record<string, string> = {
-  search_dishes: "Looking through menus",
+  search_restaurants: "Looking through menus",
+  get_menu: "Reading the restaurant's menu",
   add_to_cart: "Writing it on your ticket",
-  create_preview: "Checking your ticket",
+  update_cart_item: "Changing your ticket",
+  view_cart: "Reading your ticket",
+  preview_order: "Checking your order",
   place_order: "Placing your order",
-  get_restaurant: "Checking the restaurant",
+  track_order: "Looking up your order",
+  cancel_order: "Cancelling your order",
+  remember_allergies: "Noting what to avoid",
+  close_preview: "Putting the preview away",
 };
 
 /** What a tool is doing right now, for the time before its summary arrives. */

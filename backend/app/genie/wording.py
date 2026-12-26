@@ -52,6 +52,10 @@ TEXTS = {
         "closed": "Okay, nothing was ordered. Your cart is still here.",
         "no_preview": "There's no order waiting for a yes. Ask me to preview your cart first.",
         "already_placed": "That order was already placed, so I didn't order again.",
+        "previewed": "{items} from {restaurant} comes to ₹{total}, in about {eta} minutes.",
+        "over_budget": " That's over your budget.",
+        "alternative": " {name} instead of {replaces} would make it ₹{total}.",
+        "say_yes": " Say yes to order.",
         "nothing_placed": "Nothing has been ordered yet. An order is placed only after you see "
         "its preview and say yes.",
     },
@@ -64,6 +68,10 @@ TEXTS = {
         "no_preview": "Abhi koi order haan ka wait nahi kar raha. Pehle mujhse cart ka preview "
         "maangiye.",
         "already_placed": "Woh order pehle hi place ho chuka hai, maine dobara order nahi kiya.",
+        "previewed": "{restaurant} se {items}, total ₹{total}, lagbhag {eta} minute mein.",
+        "over_budget": " Yeh aapke budget se zyada hai.",
+        "alternative": " {replaces} ki jagah {name} lene par total ₹{total} hoga.",
+        "say_yes": " Order karne ke liye haan boliye.",
         "nothing_placed": "Abhi kuch order nahi hua hai. Preview dekhkar aapke haan kehne ke baad "
         "hi order hota hai.",
     },
@@ -73,6 +81,10 @@ TEXTS = {
         "closed": "ठीक है, कुछ ऑर्डर नहीं हुआ। आपका कार्ट वैसा ही है।",
         "no_preview": "अभी कोई ऑर्डर हाँ का इंतज़ार नहीं कर रहा। पहले मुझसे कार्ट का प्रीव्यू माँगिए।",
         "already_placed": "वह ऑर्डर पहले ही हो चुका है, मैंने दोबारा ऑर्डर नहीं किया।",
+        "previewed": "{restaurant} से {items}, कुल ₹{total}, लगभग {eta} मिनट में।",
+        "over_budget": " यह आपके बजट से ज़्यादा है।",
+        "alternative": " {replaces} की जगह {name} लेने पर कुल ₹{total} होगा।",
+        "say_yes": " ऑर्डर करने के लिए हाँ कहिए।",
         "nothing_placed": "अभी कुछ ऑर्डर नहीं हुआ है। प्रीव्यू देखकर आपके हाँ कहने के बाद ही ऑर्डर होता है।",
     },
 }
@@ -115,6 +127,31 @@ def get_language(messages: list[AnyMessage]) -> str:
         if read_reply(plain) is None:
             return "english"
     return "english"
+
+
+def needs_an_answer(text: str) -> bool:
+    """Whether the message asks or says something that a preview alone doesn't answer."""
+    return "?" in text or bool(re.search(ALLERGY, text.lower()))
+
+
+def describe_preview(preview: dict, language: str) -> str:
+    texts = TEXTS[language]
+    items = ", ".join(f"{item['quantity']} × {item['name']}" for item in preview["items"])
+    answer = texts["previewed"].format(
+        items=items,
+        restaurant=preview["restaurant_name"],
+        total=f"{preview['total']:,}",
+        eta=preview["eta_minutes"],
+    )
+    if "over_budget" in preview["extra_reasons"]:
+        answer += texts["over_budget"]
+        for swap in preview["alternatives"][:1]:
+            answer += texts["alternative"].format(
+                name=swap["name"],
+                replaces=swap["replaces"]["name"],
+                total=f"{swap['new_total']:,}",
+            )
+    return answer + texts["say_yes"]
 
 
 def claims_an_order(text: str) -> bool:

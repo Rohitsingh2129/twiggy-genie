@@ -152,7 +152,7 @@ The events stream sends `order` with `{order, placed: false}` straight away and 
 
 ```
 event: tool_start
-data: {"id":"t1","name":"search_dishes","input":{"query":"dosa","max_price":300}}
+data: {"id":"t1","name":"search_restaurants","input":{"query":"dosa","max_price":300}}
 
 event: tool_end
 data: {"id":"t1","summary":"Searched veg dosa dishes under ₹300, 14 found","output":{"total":14},"duration_ms":420,"ok":true}
@@ -176,7 +176,7 @@ data: {}
 | `preview_closed` | `{confirmation_id}` | The user turned the preview down, in whatever words |
 | `order` | `{order, placed}` | `placed` is true only when this message created the order |
 | `error` | `{code, message}` | |
-| `done` | `{}` | Always last. If it is missing, the app treats the connection as dropped |
+| `done` | `{}` | Always last. If it is missing, the app treats the connection as dropped. For users without an email, it holds `usage`: the requests, tokens, tool calls and time of this reply |
 
 ### Preview and confirmation
 

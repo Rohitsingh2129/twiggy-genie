@@ -67,9 +67,9 @@ async def run_turn(
             if error:
                 record.error = error[0]
                 turn.emit({"type": "error", "code": error[0], "message": error[1]})
+            record.duration_ms = round((time.monotonic() - started) * 1000)
             turn.emit({"type": "done"})
         finally:
-            record.duration_ms = round((time.monotonic() - started) * 1000)
             logger.info("turn %s", json.dumps(summarise(record)))
             events.put_nowait(None)
 

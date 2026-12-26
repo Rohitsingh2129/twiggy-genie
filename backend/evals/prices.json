@@ -1,0 +1,10 @@
+{
+  "currency": "USD",
+  "per_tokens": 1000000,
+  "source": "https://aistudio.google.com/docs/pricing",
+  "read_on": "2026-12-26",
+  "note": "Paid Standard tier. Output includes thinking tokens. Cache storage is not counted.",
+  "models": {
+    "gemini-3.5-flash-lite": { "input": 0.3, "cached_input": 0.03, "output": 2.5 }
+  }
+}

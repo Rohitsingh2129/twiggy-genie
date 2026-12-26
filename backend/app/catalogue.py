@@ -113,10 +113,12 @@ def search_dishes(
     query: str | None = None,
     cuisine: str | None = None,
     veg_only: bool = False,
+    jain_only: bool = False,
     max_price: int | None = None,
     min_spice: int | None = None,
     max_spice: int | None = None,
     min_rating: float | None = None,  # of the restaurant
+    min_dish_rating: float | None = None,
     max_eta: int | None = None,
     exclude_allergens: list[str] | tuple[str, ...] = (),
     limit: int | None = 20,
@@ -132,6 +134,8 @@ def search_dishes(
         wanted.append(match_text(Restaurant.cuisine, cuisine))
     if veg_only:
         wanted.append(Dish.veg_type == "veg")
+    if jain_only:
+        wanted.append(Dish.jain_friendly)
     if max_price is not None:
         wanted.append(Dish.price <= max_price)
     if min_spice is not None:
@@ -140,6 +144,8 @@ def search_dishes(
         wanted.append(Dish.spice_level <= max_spice)
     if min_rating is not None:
         wanted.append(Restaurant.rating >= min_rating)
+    if min_dish_rating is not None:
+        wanted.append(Dish.rating >= min_dish_rating)
 
     rows = db.execute(
         select(
@@ -176,9 +182,12 @@ def search_restaurants(
     city: str | None = None,
     cuisine: str | None = None,
     veg: bool = False,
+    jain: bool = False,
     max_price: int | None = None,
+    max_spice: int | None = None,
     min_rating: float | None = None,
     max_eta: int | None = None,
+    open_now: bool = False,
 ) -> list[dict]:
     """Restaurants in the user's city unless another is named. Closed ones come last."""
     query = RESTAURANTS.where(Restaurant.city == (city or user.city))
@@ -192,6 +201,14 @@ def search_restaurants(
         query = query.where(match_text(Restaurant.cuisine, cuisine))
     if min_rating is not None:
         query = query.where(Restaurant.rating >= min_rating)
+    if open_now:
+        query = query.where(Restaurant.is_open)
+    for rule in [
+        *([Dish.jain_friendly] if jain else []),
+        *([Dish.spice_level <= max_spice] if max_spice is not None else []),
+    ]:
+        has_dish = select(Dish.id).where(Dish.restaurant_id == Restaurant.id, rule)
+        query = query.where(has_dish.correlate(Restaurant).exists())
 
     found = [
         restaurant

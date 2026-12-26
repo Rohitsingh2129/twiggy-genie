@@ -19,14 +19,17 @@ from app.genie.tools import (
     refuse,
     remember_allergens,
     run_tool,
+    says_enough,
     use_tool,
 )
 from app.genie.wording import (
     REASONS,
     TEXTS,
     claims_an_order,
+    describe_preview,
     find_allergens,
     get_language,
+    needs_an_answer,
     read_reply,
     remove_markdown,
 )
@@ -158,10 +161,14 @@ async def use_tools(state: State, runtime: Runtime[Turn]) -> Command[Literal["th
         else:
             content = await use_tool(turn, memory, call["name"], call["args"])
         messages.append(ToolMessage(content, tool_call_id=call["id"], name=call["name"]))
-    if question:
-        messages.append(AIMessage(question))
+    answer = question
+    if not question and says_enough(turn) and not needs_an_answer(state["text"]):
+        answer = describe_preview(turn.preview, get_language(messages))
+        turn.emit({"type": "text_delta", "text": answer})
+    if answer:
+        messages.append(AIMessage(answer))
     update = {"messages": messages, "memory": memory}
-    return Command(goto=END if question else "think", update=update)
+    return Command(goto=END if answer else "think", update=update)
 
 
 def build_graph(saver: BaseCheckpointSaver) -> CompiledStateGraph:
