@@ -87,7 +87,7 @@ def open_user_session() -> Iterator[tuple[Session, User]]:
                 raise TwiggyError(401, "signed_out", "Log in to continue.")
             yield db, user
     except TwiggyError as refusal:
-        raise ToolError(refusal.message) from refusal
+        raise ToolError(f"{refusal.code}: {refusal.message}") from refusal
 
 
 def get_latest_order(db: Session, user: User) -> dict:

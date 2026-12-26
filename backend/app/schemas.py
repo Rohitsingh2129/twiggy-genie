@@ -89,6 +89,22 @@ class QuantityBody(BaseModel):
     quantity: StrictInt
 
 
+class ShownPreview(BaseModel):
+    confirmation_id: RecordId
+    confirmations_received: StrictInt
+
+
+class ChatBody(BaseModel):
+    conversation_id: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,64}$")]
+    message: Annotated[
+        str,
+        StringConstraints(
+            strip_whitespace=True, min_length=1, max_length=1000, pattern=r"^[^\x00]+$"
+        ),
+    ]
+    shown_preview: ShownPreview | None = None
+
+
 class ProfileBody(BaseModel):
     """Every field must be sent. An email is ignored, because it can't be changed."""
 
@@ -139,6 +155,7 @@ FIELD_ERRORS = {
         "bad_allergens",
         f"Choose allergens only from this list: {', '.join(ALLERGENS).replace('_', ' ')}.",
     ),
+    "message": ("bad_message", "Write a message of up to 1,000 characters."),
     "quantity": ("bad_quantity", "Choose a quantity from 1 to 50."),
     "budget": BUDGET_ERROR,
     "default_budget": BUDGET_ERROR,

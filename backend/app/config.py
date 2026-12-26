@@ -17,6 +17,11 @@ MCP_ALLOWED_HOSTS = [
     if host.strip()
 ]
 
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
+GENIE_MODEL = os.environ.get("GENIE_MODEL", "").strip() or "gemini-3.5-flash-lite"
+GENIE_FALLBACK_MODEL = os.environ.get("GENIE_FALLBACK_MODEL", "").strip()
+MCP_URL = os.environ.get("MCP_URL", "").strip() or "http://127.0.0.1:8000/mcp"
+
 PREVIEW_SECONDS = 5 * 60
 # An order above this many rupees needs a second yes.
 EXTRA_CONFIRMATION_ABOVE = 2000

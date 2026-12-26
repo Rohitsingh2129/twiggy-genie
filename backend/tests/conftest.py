@@ -1,11 +1,19 @@
+import socket
+import time
+from threading import Thread
+
 import pytest
+import uvicorn
 from fastapi.testclient import TestClient
-from sqlalchemy.orm import Session
+from sqlalchemy import select
+from sqlalchemy.orm import Session, sessionmaker
 
 from app.db import engine, get_db
 from app.main import app
-from app.models import User
+from app.models import Dish, User
 from app.security import create_token
+
+HERE = "R001"
 
 
 @pytest.fixture
@@ -52,3 +60,31 @@ def sign_in(client):
         )
 
     return start
+
+
+@pytest.fixture(scope="session")
+def url():
+    listener = socket.socket()
+    listener.bind(("127.0.0.1", 0))
+    server = uvicorn.Server(uvicorn.Config(app, log_level="warning"))
+    thread = Thread(target=server.run, kwargs={"sockets": [listener]}, daemon=True)
+    thread.start()
+    deadline = time.monotonic() + 20
+    while not server.started and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert server.started
+    yield f"http://127.0.0.1:{listener.getsockname()[1]}/mcp"
+    server.should_exit = True
+    thread.join(timeout=20)
+
+
+@pytest.fixture
+def mcp_uses_test_db(db, monkeypatch):
+    sessions = sessionmaker(db.get_bind(), join_transaction_mode="create_savepoint")
+    monkeypatch.setattr("app.mcp_server.SessionLocal", sessions)
+
+
+@pytest.fixture
+def menu(db):
+    query = select(Dish).where(Dish.restaurant_id == HERE).order_by(Dish.price, Dish.id)
+    return db.scalars(query).all()

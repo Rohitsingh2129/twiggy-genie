@@ -1,21 +1,15 @@
 import asyncio
 import json
-import socket
-import time
 from contextlib import asynccontextmanager
 from datetime import timedelta
-from threading import Thread
 
 import httpx2
 import pytest
-import uvicorn
 from mcp import Client, MCPError
 from mcp.client.streamable_http import streamable_http_client
 from sqlalchemy import func, select, update
-from sqlalchemy.orm import sessionmaker
 
 from app import cart
-from app.main import app
 from app.mcp_server import build_transport_security
 from app.models import Confirmation, Dish, Order, Restaurant, get_now
 from app.schemas import ALLERGENS
@@ -24,22 +18,6 @@ from app.security import create_token
 HERE = "R001"
 READ_TOOLS = {"search_restaurants", "get_menu", "view_cart", "track_order"}
 DESTRUCTIVE_TOOLS = {"add_to_cart", "update_cart_item", "place_order", "cancel_order"}
-
-
-@pytest.fixture(scope="module")
-def url():
-    listener = socket.socket()
-    listener.bind(("127.0.0.1", 0))
-    server = uvicorn.Server(uvicorn.Config(app, log_level="warning"))
-    thread = Thread(target=server.run, kwargs={"sockets": [listener]}, daemon=True)
-    thread.start()
-    deadline = time.monotonic() + 20
-    while not server.started and time.monotonic() < deadline:
-        time.sleep(0.05)
-    assert server.started
-    yield f"http://127.0.0.1:{listener.getsockname()[1]}/mcp"
-    server.should_exit = True
-    thread.join(timeout=20)
 
 
 @asynccontextmanager
@@ -53,10 +31,7 @@ async def open_client(url, token):
 
 
 @pytest.fixture
-def connect(url, db, monkeypatch):
-    sessions = sessionmaker(db.get_bind(), join_transaction_mode="create_savepoint")
-    monkeypatch.setattr("app.mcp_server.SessionLocal", sessions)
-
+def connect(url, mcp_uses_test_db):
     def start(user):
         token = create_token(user.id)
 
@@ -70,12 +45,6 @@ def connect(url, db, monkeypatch):
         return call
 
     return start
-
-
-@pytest.fixture
-def menu(db):
-    query = select(Dish).where(Dish.restaurant_id == HERE).order_by(Dish.price, Dish.id)
-    return db.scalars(query).all()
 
 
 def read(result):

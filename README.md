@@ -8,12 +8,12 @@ Diet, allergen, budget and confirmation rules are enforced by the server, not by
 
 | Folder | Contents |
 |---|---|
-| `backend/` | FastAPI app, MCP server, database models, tests |
+| `backend/` | FastAPI app, MCP server, Genie (`app/genie/`), database models, tests |
 | `web/` | Next.js web app ([README](web/README.md)) |
 | `docs/` | [API contract](docs/API_CONTRACT.md) |
 | `data/` | Sample restaurants and dishes |
 
-The chat endpoint that connects Genie to the web app isn't built yet. Chat works in the web app's demo mode, and the MCP tools work with any MCP client.
+The MCP tools also work with any other MCP client.
 
 ## Run it
 
@@ -26,8 +26,12 @@ Create `backend/.env`:
 | `DATABASE_URL` | Postgres address, starting with `postgresql://` |
 | `JWT_SECRET` | A long random string that signs login tokens |
 | `MCP_ALLOWED_HOSTS` | Optional. Hosts that may serve `/mcp`, separated by commas. The default is `localhost,127.0.0.1,[::1]` |
+| `GEMINI_API_KEY` | Key for Gemini. Without it everything works except Genie |
+| `GENIE_MODEL` | Optional. The default is `gemini-3.5-flash-lite` |
+| `GENIE_FALLBACK_MODEL` | Optional. Used when the first model keeps failing |
+| `MCP_URL` | Optional. Where Genie finds the MCP server. The default is `http://127.0.0.1:8000/mcp` |
 
-When you deploy, set `MCP_ALLOWED_HOSTS` to the public host name without `https://`, such as `twiggy.example.com`. Any other host gets a 421 error.
+When you deploy, set `MCP_ALLOWED_HOSTS` to the public host name without `https://`, plus the host in `MCP_URL`, such as `twiggy.example.com,127.0.0.1`. Any other host gets a 421 error, Genie included. If the server doesn't run on port 8000, set `MCP_URL` too.
 
 Start the backend, on Windows:
 
@@ -37,6 +41,7 @@ py -3.12 -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
 python scripts/seed.py
+python scripts/setup_genie.py
 uvicorn app.main:app --reload
 ```
 
@@ -61,6 +66,18 @@ pytest
 ruff check .
 ruff format --check .
 ```
+
+## How Genie works
+
+`POST /api/chat` runs one message through a small LangGraph graph and streams the events in the [API contract](docs/API_CONTRACT.md).
+
+1. **check_reply** is plain code. A plain yes to the preview on the screen places the order, and a plain no closes it. Everything else goes on.
+2. **think** lets Gemini answer or pick tools. It is never offered `place_order`.
+3. **use_tools** runs them through the MCP server as the signed-in user, up to 8 per message.
+
+Conversations are kept in Postgres, in tables made by `scripts/setup_genie.py`. Each message logs its tool calls, tokens and time as one line that starts with `turn`.
+
+`run_turn` in `app/genie/turn.py` runs a message without the web route, for example from an eval script.
 
 ## Get a test token
 
