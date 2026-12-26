@@ -57,6 +57,8 @@ TEXTS = {
         "ask_again": "{question}",
         "closed": "Okay, nothing was ordered. Your cart is still here.",
         "no_preview": "There's no order waiting for a yes. Ask me to preview your cart first.",
+        "which_yes": "Is that yes for the order from {restaurant}, ₹{total}? Say yes again to "
+        "place it, or tell me what else you'd like.",
         "already_placed": "That order was already placed, so I didn't order again.",
         "previewed": "{items} from {restaurant} comes to ₹{total}, in about {eta} minutes.",
         "chat_only": "I'll avoid it in this chat. Tap the button to save it to your profile.",
@@ -86,6 +88,8 @@ TEXTS = {
         "closed": "Theek hai, kuch order nahi hua. Aapka cart waise hi hai.",
         "no_preview": "Abhi koi order haan ka wait nahi kar raha. Pehle mujhse cart ka preview "
         "maangiye.",
+        "which_yes": "Kya yeh haan {restaurant} ke ₹{total} wale order ke liye hai? Order karne ke "
+        "liye phir se haan boliye, ya bataiye aur kya chahiye.",
         "already_placed": "Woh order pehle hi place ho chuka hai, maine dobara order nahi kiya.",
         "previewed": "{restaurant} se {items}, total ₹{total}, lagbhag {eta} minute mein.",
         "chat_only": "Is chat mein main ise avoid karunga. Profile mein save karne ke liye button "
@@ -114,6 +118,8 @@ TEXTS = {
         "ask_again": "इस ऑर्डर के लिए एक और हाँ चाहिए ({reasons})। कुल ₹{total} है। कन्फर्म करें?",
         "closed": "ठीक है, कुछ ऑर्डर नहीं हुआ। आपका कार्ट वैसा ही है।",
         "no_preview": "अभी कोई ऑर्डर हाँ का इंतज़ार नहीं कर रहा। पहले मुझसे कार्ट का प्रीव्यू माँगिए।",
+        "which_yes": "क्या यह हाँ {restaurant} के ₹{total} वाले ऑर्डर के लिए है? ऑर्डर करने के लिए फिर से "
+        "हाँ कहिए, या बताइए और क्या चाहिए।",
         "already_placed": "वह ऑर्डर पहले ही हो चुका है, मैंने दोबारा ऑर्डर नहीं किया।",
         "previewed": "{restaurant} से {items}, कुल ₹{total}, लगभग {eta} मिनट में।",
         "chat_only": "इस चैट में इससे बचा जाएगा। प्रोफ़ाइल में सेव करने के लिए बटन दबाइए।",

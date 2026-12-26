@@ -21,7 +21,7 @@ export function RestaurantCard({ restaurant, isFirst }: { restaurant: Restaurant
         <p>{restaurant.cuisine}<span className="text-soft">, {restaurant.veg_dish_count} of {restaurant.dish_count} dishes veg</span></p>
         <p className="flex flex-wrap gap-x-3 gap-y-1 tabular">
           <span className="inline-flex items-center gap-1"><Icon name="star" className="size-3.5" />{restaurant.rating.toFixed(1)}<span className="sr-only"> out of 5 stars</span></span>
-          <span>{restaurant.eta_minutes} min</span>
+          <span className="whitespace-nowrap">{restaurant.eta_minutes} min</span>
           <span>from {rupees(restaurant.price_from)}</span>
         </p>
         {isOpen

@@ -66,8 +66,10 @@ function DishDetails({ dish, blocked, showRestaurant, showReason }: { dish: Dish
       <p className="flex flex-wrap gap-x-3 gap-y-1">
         <VegMark type={dish.veg_type} />
         <Spice level={dish.spice_level} />
-        <span className="inline-flex items-center gap-1 tabular"><Icon name="star" className="size-3.5" />{dish.rating.toFixed(1)}<span className="sr-only"> out of 5 stars</span></span>
-        <span className="tabular">{dish.eta_minutes} min</span>
+        <span className="flex gap-x-3 whitespace-nowrap tabular">
+          <span className="inline-flex items-center gap-1"><Icon name="star" className="size-3.5" />{dish.rating.toFixed(1)}<span className="sr-only"> out of 5 stars</span></span>
+          <span>{dish.eta_minutes} min</span>
+        </span>
       </p>
       {showReason && dish.reason && <p className="self-start rounded-sm bg-tint px-2 py-0.5 font-semibold text-on-tint wrap-any">{dish.reason}</p>}
       {allergens !== blocked && <p className="text-soft">{allergens}</p>}

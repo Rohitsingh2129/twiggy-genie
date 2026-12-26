@@ -25,7 +25,9 @@ MAX_SHOWN = 100
 
 class Memory(TypedDict):
     """`focus` is the cart dish last added or talked about, `options` are the dishes on offer,
-    and `replaces` is the cart dish they would take the place of."""
+    `replaces` is the cart dish they would take the place of, `new_cart_dish` is the dish that
+    needs a new cart, and `has_other_question` says that a yes may answer something else than
+    the preview."""
 
     allergens: list[str]
     known_dishes: dict[str, dict]
@@ -38,7 +40,8 @@ class Memory(TypedDict):
     shown: list[str]
     focus: str | None
     replaces: dict | None
-    may_start_new_cart: bool
+    new_cart_dish: str | None
+    has_other_question: bool
 
 
 def copy_memory(saved: Memory | None) -> Memory:
@@ -54,7 +57,8 @@ def copy_memory(saved: Memory | None) -> Memory:
         shown=[],
         focus=None,
         replaces=None,
-        may_start_new_cart=False,
+        new_cart_dish=None,
+        has_other_question=False,
     )
     memory = {**empty, **(saved or {})}
     memory["known_dishes"] = dict(memory["known_dishes"])

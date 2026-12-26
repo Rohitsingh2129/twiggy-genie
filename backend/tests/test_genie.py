@@ -96,8 +96,9 @@ def test_yes_but_is_a_new_request(db, make_user, menu, start_chat):
 
 def test_second_yes(db, make_user, menu, start_chat):
     user, dish = make_user(), menu[0]
-    send = start_chat(user, add_and_preview(dish, 2000 // dish.price + 1))
-    first = get_event(send("lots of the cheapest dish"), "preview")
+    count = 2000 // dish.price + 1
+    send = start_chat(user, add_and_preview(dish, count))
+    first = get_event(send(f"{count} of the cheapest dish"), "preview")
     events = send("yes", first)
     second = get_event(events, "preview")
     assert second["confirmations_received"] == 1
@@ -176,7 +177,7 @@ def test_a_refusal_is_explained_and_never_retried(db, make_user, start_chat):
     search = use(("search_restaurants", {"cuisine": "South Indian"}))
     user = make_user(allergens=["peanut"])
     send = start_chat(user, use(add), use(again), search, "Not safe.", shown=[dish])
-    events = send(f"add {dish.name}")
+    events = send(f"add 2 {dish.name}")
     ends = [data for name, data in events if name == "tool_end"]
     assert [end["ok"] for end in ends] == [False, True]
     assert "Contains peanut" in ends[0]["summary"]

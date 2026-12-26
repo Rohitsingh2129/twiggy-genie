@@ -289,7 +289,7 @@ def test_nothing_private_is_saved(db, make_user, menu, start_chat, logs):
     user, dish = make_user(), menu[0]
     order = use(("add_to_cart", {"dish_id": dish.id, "quantity": 1}), ("preview_order", {}))
     send = start_chat(user, search("quokkaburger"), order, "Your quokkaburger, almost.")
-    events = send("Is there a quokkaburger near Flamingo Lane?")
+    events = send("Get me a quokkaburger near Flamingo Lane, or the cheapest dish")
     row = get_only_row(db, user)
     assert len(row.tool_calls) == 3
     assert all(set(call) == {"name", "ok", "duration_ms"} for call in row.tool_calls)

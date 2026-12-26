@@ -15,10 +15,18 @@ from app.genie.choice import (
     wants_more_dishes,
     wants_others,
 )
+from app.genie.consent import (
+    allows_quantity,
+    asks_for_new_cart,
+    asks_to_add,
+    asks_to_cancel,
+    find_counts,
+    is_a_question,
+)
 from app.genie.limits import change_limit, find_limit, removes_limit
 from app.genie.memory import Memory, note_shown
 from app.genie.state import Find, Outcome, Turn, refuse
-from app.genie.wording import find_allergens
+from app.genie.wording import find_allergens, read_reply
 from app.schemas import ALLERGENS
 
 SEARCH_TOOLS = {"search_restaurants", "get_menu"}
@@ -31,6 +39,8 @@ CART_REFUSALS = {
     "another_pick",
     "not_the_top",
     "not_shown",
+    "not_asked",
+    "how_many",
 }
 
 
@@ -127,7 +137,7 @@ def note_added(turn: Turn, memory: Memory, dish_id: str) -> None:
     turn.added.add(dish_id)
     if find := turn.get_find({dish_id}):
         turn.undecided -= {dish["id"] for dish in find.dishes}
-    memory.update(focus=dish_id, options=[], replaces=None, may_start_new_cart=False)
+    memory.update(focus=dish_id, options=[], replaces=None, new_cart_dish=None)
 
 
 def note_refusal(turn: Turn, code: str, dish_id: str) -> None:
@@ -192,6 +202,11 @@ def prepare_search(turn: Turn, memory: Memory, values: dict) -> dict:
     return values
 
 
+def has_agreed_to_new_cart(turn: Turn, memory: Memory, dish_id: str) -> bool:
+    is_waiting = memory["new_cart_dish"] == dish_id
+    return is_waiting and asks_for_new_cart(turn.text, turn.last_reply)
+
+
 def prepare(turn: Turn, memory: Memory, name: str, values: dict) -> dict:
     if name == "search_restaurants":
         return prepare_search(turn, memory, values)
@@ -203,7 +218,9 @@ def prepare(turn: Turn, memory: Memory, name: str, values: dict) -> dict:
             and turn.replaces
             and list(memory["cart_lines"]) == [turn.replaces["dish_id"]]
         )
-        may_start = is_whole_swap or (values.get("start_new_cart") and memory["may_start_new_cart"])
+        may_start = is_whole_swap or (
+            values.get("start_new_cart") and has_agreed_to_new_cart(turn, memory, values["dish_id"])
+        )
         return {**values, "start_new_cart": bool(may_start)}
     return values
 
@@ -260,13 +277,45 @@ def check_choice(turn: Turn, memory: Memory, dish_id: str) -> Outcome | None:
         message = f"Add the top option, {turn.chosen['name']} ({turn.chosen['id']})."
         return refuse("not_the_top", message)
     if turn.finds:
-        if any(is_only_match(find, turn, dish_id) for find in turn.finds):
+        has_named = any(is_only_match(find, turn, dish_id) for find in turn.finds)
+        if has_named and not is_a_question(turn.text):
             return None
         message = "The user hasn't chosen yet. Say one short line, the app shows the options."
         return refuse("not_chosen", message)
-    if dish_id in memory["shown"] or dish_id in memory["cart_lines"]:
+    if dish_id not in memory["shown"] and dish_id not in memory["cart_lines"]:
+        message = "Search for this dish first, so the user can see and choose it."
+        return refuse("not_shown", message)
+    if has_agreed_to_new_cart(turn, memory, dish_id):
         return None
-    return refuse("not_shown", "Search for this dish first, so the user can see and choose it.")
+    names = {key: dish["name"] for key, dish in memory["known_dishes"].items()}
+    if asks_to_add(turn.text, turn.last_reply, dish_id, {**names, **get_cart_names(memory)}):
+        return None
+    message = "The user didn't ask for this dish now. Answer them, search, or ask if they want it."
+    return refuse("not_asked", message)
+
+
+def get_quantity(turn: Turn, dish_id: str) -> int:
+    items = turn.cart["items"] if turn.cart else []
+    return next((item["quantity"] for item in items if item["dish_id"] == dish_id), 0)
+
+
+def list_counts(turn: Turn) -> set[int]:
+    """The numbers of portions the user named, in earlier messages too while they are choosing."""
+    is_answer = turn.last_reply.rstrip().endswith("?")
+    texts = turn.said if turn.has_added or turn.picked or is_answer else [turn.text]
+    if is_answer and read_reply(turn.text) == "yes":
+        texts = [*texts, turn.last_reply]
+    return set().union(*map(find_counts, texts))
+
+
+def check_added_quantity(turn: Turn, quantity: int) -> Outcome | None:
+    counts = set().union(*map(find_counts, turn.said))
+    if turn.replaces:
+        counts.add(get_quantity(turn, turn.replaces["dish_id"]))
+    if quantity == 1 or allows_quantity(turn.text, counts, 0, quantity):
+        return None
+    message = f"The user didn't ask for {quantity} portions. Add 1, or ask how many they want."
+    return refuse("how_many", message)
 
 
 def check_quantity_change(
@@ -283,13 +332,29 @@ def check_quantity_change(
         return refuse("cart_empty", "The cart is empty. Ask the user which dish they want.")
     if quantity == 0 and not is_plain_removal(turn.text):
         return refuse("add_first", "Add the new dish first. Remove the old one only after that.")
-    if len(lines) == 1 or is_about_everything(turn.text):
-        return None
     named = find_mentioned(lines, turn.text)
-    if dish_id in (named or {memory["focus"]}):
+    if not (
+        len(lines) == 1 or is_about_everything(turn.text) or dish_id in (named or {memory["focus"]})
+    ):
+        message = f"Ask the user which dish they mean: {', '.join(lines.values())}."
+        return refuse("which_dish", message)
+    current = get_quantity(turn, dish_id)
+    if quantity in (0, current):
         return None
-    message = f"Ask the user which dish they mean: {', '.join(lines.values())}."
-    return refuse("which_dish", message)
+    is_allowed = allows_quantity(turn.text, list_counts(turn), current, quantity)
+    if is_allowed and not is_a_question(turn.text):
+        return None
+    message = f"The user didn't ask for {quantity} portions, so it stays at {current}. "
+    return refuse("how_many", message + "Answer them, or ask how many they want.")
+
+
+def check_cancel(turn: Turn, memory: Memory) -> Outcome | None:
+    """A cancelled order can't be brought back, so only the user's own words cancel it."""
+    is_about_cart = find_mentioned(get_cart_names(memory), turn.text)
+    if asks_to_cancel(turn.text, turn.last_reply) and not is_about_cart:
+        return None
+    message = "The user didn't clearly ask to cancel their order. If they may want that, ask them."
+    return refuse("not_asked", message)
 
 
 def check_preview(turn: Turn) -> Outcome | None:
@@ -300,12 +365,23 @@ def check_preview(turn: Turn) -> Outcome | None:
     return None
 
 
+def read_quantity(value: object) -> int:
+    """The tools read "50" as 50, so the checks have to as well. Anything unreadable is -1."""
+    try:
+        return int(float(value))
+    except (TypeError, ValueError, OverflowError):
+        return -1
+
+
 def check(turn: Turn, memory: Memory, name: str, values: dict) -> Outcome | None:
     if name in SEARCH_TOOLS:
         return check_search(turn)
     if name == "add_to_cart":
-        return check_choice(turn, memory, str(values.get("dish_id")))
+        problem = check_choice(turn, memory, str(values.get("dish_id")))
+        return problem or check_added_quantity(turn, read_quantity(values.get("quantity", 1)))
     if name == "update_cart_item":
-        dish_id, quantity = str(values.get("dish_id")), values.get("quantity")
+        dish_id, quantity = str(values.get("dish_id")), read_quantity(values.get("quantity"))
         return check_quantity_change(turn, memory, dish_id, quantity)
+    if name == "cancel_order":
+        return check_cancel(turn, memory)
     return check_preview(turn) if name == "preview_order" else None

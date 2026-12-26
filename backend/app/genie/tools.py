@@ -72,6 +72,9 @@ DISH_FIELDS = (
     "id name restaurant_name restaurant_id price rating eta_minutes spice_level veg_type allergens"
     " reason"
 ).split()
+PREVIEW_FIELDS = (
+    "confirmation_id confirmations_received cart_version expires_at restaurant_name total"
+).split()
 ORDER_FIELDS = "id status restaurant_name total eta_minutes can_cancel".split()
 
 
@@ -218,9 +221,7 @@ async def show_preview(turn: Turn, memory: Memory, preview: dict) -> list[dict]:
         it for it in preview["alternatives"] if not find_chat_conflicts(memory, it["dish_id"])
     ]
     note_shown(memory, [it["dish_id"] for it in preview["alternatives"]])
-    memory["preview"] = pick(
-        preview, ["confirmation_id", "confirmations_received", "cart_version", "expires_at"]
-    )
+    memory["preview"] = pick(preview, PREVIEW_FIELDS)
     turn.preview = preview
     return [*events, {"type": "preview", **preview}]
 
@@ -274,7 +275,9 @@ async def perform(turn: Turn, memory: Memory, name: str, values: dict) -> Outcom
         return problem
     reply = await turn.twiggy.call(name, values)
     if not reply.ok:
-        memory["may_start_new_cart"] = reply.code == "different_restaurant"
+        if name == "add_to_cart":
+            needs_new_cart = reply.code == "different_restaurant"
+            memory["new_cart_dish"] = values["dish_id"] if needs_new_cart else None
         return refuse(reply.code, reply.message)
     if name not in READERS:
         return Outcome("Finished a step", reply.data)

@@ -22,7 +22,7 @@ export function MenuHeader({ restaurant, children }: { restaurant: Restaurant; c
           <p className="mt-2 flex flex-wrap gap-x-4 tabular">
             <span>{restaurant.cuisine}</span>
             <span className="flex items-center gap-1"><Icon name="star" className="size-4" />{restaurant.rating.toFixed(1)}<span className="sr-only"> out of 5 stars</span></span>
-            <span>{restaurant.eta_minutes} min</span>
+            <span className="whitespace-nowrap">{restaurant.eta_minutes} min</span>
             <span>from {rupees(restaurant.price_from)}</span>
             {restaurant.is_open && <span>Open until {closingTime(restaurant)}</span>}
           </p>

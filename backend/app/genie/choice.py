@@ -36,6 +36,12 @@ REMOVES = re.compile(
     r"\b(?:remove|delete|drop|cancel|clear|empty|without|take (?:\w+ ){0,3}(?:out|off)|zero|0"
     r"|don t want|no longer|hata\w*|nikal\w*|nahi chahiye|mat)\b|हटा|निकाल|नहीं चाहिए|मत"
 )
+KEEPS = re.compile(
+    r"\b(?:don t|dont|do not|never|not)(?: \S+)? (?:remove|delete|drop|cancel|clear|empty|take)\w*"
+    r"|\b(?:mat|nahi|nahin) (?:hata|nikal|cancel|remove|delete)\w*"
+    r"|\b(?:hata\w*|nikal\w*|cancel|remove|delete)(?: kar\w*)? (?:mat|nahi|nahin)\b"
+    r"|(?:हटा|निकाल)\S*(?: \S+)? (?:मत|नहीं)|मत (?:हटा|निकाल)\S*"
+)
 SWAPS = re.compile(
     r"\b(?:swap|replace|instead|change|switch|add|badal\w*|ki jagah|ke badle)\b|बदल|की जगह|के बदले"
 )
@@ -114,7 +120,7 @@ def asks_to_swap(text: str) -> bool:
 
 
 def asks_to_remove(text: str) -> bool:
-    return bool(REMOVES.search(normalise(text)))
+    return bool(REMOVES.search(KEEPS.sub(" ", normalise(text))))
 
 
 def adds_besides(text: str) -> bool:
@@ -129,7 +135,7 @@ def wants_more_dishes(text: str) -> bool:
 
 def is_plain_removal(text: str) -> bool:
     plain = normalise(text)
-    return bool(REMOVES.search(plain)) and not SWAPS.search(plain)
+    return asks_to_remove(text) and not SWAPS.search(plain)
 
 
 def get_words(text: str) -> set[str]:

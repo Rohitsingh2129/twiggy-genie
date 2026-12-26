@@ -257,10 +257,10 @@ A preview is valid for 5 minutes. Its ETA is the travel time plus the slowest di
 
 These are the steps in the chat. At checkout, `place` does steps 2, 6 and 7 in the same way.
 
-1. The user presses "Place order" under Genie's preview, and the app sends the chat message `yes`.
+1. The user presses "Place order" under Genie's preview, and the app sends the chat message `Yes, place the order`.
 2. The backend checks its own stored preview. It must be unexpired, `cart_version` must equal the cart's current version, and no check may be `fail`. Never rely on the app for this.
 3. A yes counts only if `shown_preview` matches the stored preview in both fields. Without this, a user who pressed Stop could skip the second question. If it doesn't match, order nothing and say that no order is waiting for a yes.
-4. Only a plain yes confirms. "Yes but make it 3" is a new request.
+4. Only a plain yes confirms. "Yes but make it 3" is a new request. If Genie's last message asked anything else, a bare "yes" may answer that, so nothing is ordered and Genie asks whether the yes was for the order. A yes that names the order, as the button's does, counts at once.
 5. If the preview is no longer valid, send `error` and order nothing. The code is `preview_not_found`, `preview_used`, `preview_expired`, `preview_void` (the cart changed) or `preview_price_changed`. The app marks the preview as void for any code that starts with `preview_`.
 6. If `requires_extra_confirmation` is true and this is the first yes, order nothing yet. The old `confirmation_id` stops working. Send a new `preview` with a **new `confirmation_id`**, `confirmations_received: 1` and a new expiry. The app then asks again and repeats the total. Only the new id can place the order.
 7. Otherwise place the order. Send `order` with `placed: true`, then `cart` with the emptied cart.

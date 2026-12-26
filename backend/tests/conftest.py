@@ -124,7 +124,11 @@ def start_chat(url, genie, menu):
     def start(user, *answers, conversation_id="c1", shown=menu):
         model = FakeModel(*answers)
         config = {"configurable": {"thread_id": f"{user.id}:{conversation_id}"}}
-        memory = {**copy_memory(None), "shown": [dish.id for dish in shown]}
+        known = {
+            dish.id: {"name": dish.name, "price": dish.price, "allergens": dish.allergens}
+            for dish in shown
+        }
+        memory = {**copy_memory(None), "shown": list(known), "known_dishes": known}
         genie.update_state(config, {"memory": memory}, as_node="use_tools")
         headers = {"Authorization": f"Bearer {create_token(user.id)}"}
 

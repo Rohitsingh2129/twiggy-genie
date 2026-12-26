@@ -45,8 +45,8 @@ function CurrentPreview({ preview, isNew, onSend }: PreviewPartProps) {
 
   return (
     <div ref={slip} className="mt-2.5 scroll-mt-5">
-      <PreviewSlip preview={preview} problem={previewProblem} madeBy="genie" isWaiting={isStreaming}
-        onPlace={() => send("yes")} onRenew={() => send("preview")}
+      <PreviewSlip preview={preview} problem={previewProblem} madeBy="genie" isNewerInView isWaiting={isStreaming}
+        onPlace={() => send("Yes, place the order")} onRenew={() => send("preview")}
         onChange={() => { dismissPreview(); onSend("no"); }} />
     </div>
   );

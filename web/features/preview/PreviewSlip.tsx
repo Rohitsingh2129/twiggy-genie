@@ -15,6 +15,8 @@ export interface PreviewSlipProps {
   preview: Preview;
   problem: PreviewProblem | null;
   madeBy: Maker;
+  /** The preview that replaced this one has its own button on the screen. */
+  isNewerInView: boolean;
   isWaiting: boolean;
   onPlace: () => void;
   onRenew: () => void;
@@ -24,7 +26,7 @@ export interface PreviewSlipProps {
   items?: ReactNode;
 }
 
-export function PreviewSlip({ preview, problem, madeBy, isWaiting, onPlace, onRenew, onChange, items }: PreviewSlipProps) {
+export function PreviewSlip({ preview, problem, madeBy, isNewerInView, isWaiting, onPlace, onRenew, onChange, items }: PreviewSlipProps) {
   const { seconds, voidReason, failed, canPlace } = usePreviewStatus(preview, { problem, madeBy, isWaiting });
 
   return (
@@ -34,7 +36,7 @@ export function PreviewSlip({ preview, problem, madeBy, isWaiting, onPlace, onRe
         {canPlace && <Countdown seconds={seconds} expiresAt={preview.expires_at} />}
       </div>
       <p className="border-b border-edge pt-1 pb-2 wrap-any">{preview.restaurant_name}</p>
-      {voidReason && <VoidNote reason={voidReason} problem={problem} isWaiting={isWaiting || problem === "checking"} onRenew={onRenew} />}
+      {voidReason && <VoidNote reason={voidReason} problem={problem} isNewerInView={isNewerInView} isWaiting={isWaiting || problem === "checking"} onRenew={onRenew} />}
       {!voidReason && failed.length > 0 && <FailedNote failed={failed} isWaiting={isWaiting} onChange={onChange} />}
       <div className="relative">
         {items ?? <PrintedItems items={preview.items} isStruck={voidReason !== null} />}

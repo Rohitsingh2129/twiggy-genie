@@ -37,6 +37,8 @@ class Turn:
     added: set[str] = field(default_factory=set)
     is_change_refused: bool = False
     text: str = ""
+    said: list[str] = field(default_factory=list)
+    last_reply: str = ""
     wants_others: bool = False
     is_delegated: bool = False
     is_still_vague: bool = False

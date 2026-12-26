@@ -7,11 +7,18 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.runtime import Runtime
 from langgraph.types import Command
 
+from app.genie.consent import asks_something_else, names_the_order
 from app.genie.language import get_language
 from app.genie.memory import Memory, copy_memory, is_preview_waiting, keep_recent
 from app.genie.prompt import build_prompt
 from app.genie.reply import fix_language, fix_question
-from app.genie.rules import close_preview, describe_request, read_request, show_options
+from app.genie.rules import (
+    close_preview,
+    describe_request,
+    get_cart_names,
+    read_request,
+    show_options,
+)
 from app.genie.state import Outcome, Turn, refuse
 from app.genie.tools import (
     MAX_TOOL_CALLS,
@@ -104,8 +111,16 @@ async def check_reply(state: State, runtime: Runtime[Turn]) -> Command[Literal["
         preview[name] == shown[name] for name in ("confirmation_id", "confirmations_received")
     )
     is_waiting = is_match or is_preview_waiting(memory)
+    has_other_question = memory["has_other_question"] and not names_the_order(state["text"])
+    memory["has_other_question"] = False
+    turn.said = [message.text for message in messages if isinstance(message, HumanMessage)]
+    turn.last_reply = before[-1].text if before else ""
 
-    if reply == "yes" and is_match:
+    if reply == "yes" and is_match and has_other_question:
+        answer = TEXTS[language]["which_yes"].format(
+            restaurant=preview["restaurant_name"], total=f"{preview['total']:,}"
+        )
+    elif reply == "yes" and is_match:
         answer = await confirm_order(turn, memory, language)
     elif reply == "yes" and (shown or is_waiting):
         answer = TEXTS[language]["no_preview"]
@@ -164,8 +179,16 @@ async def think(state: State, runtime: Runtime[Turn]) -> Command[Literal["use_to
     turn.emit({"type": "text_delta", "text": text})
     for event in show_options(turn, memory):
         turn.emit(event)
+    note_question(memory, text)
     update = {"messages": [*state["messages"], AIMessage(text)], "memory": memory}
     return Command(goto=END, update=update)
+
+
+def note_question(memory: Memory, reply: str) -> None:
+    """The LLM may ask anything while a preview waits, so the next yes may not be for the order."""
+    if is_preview_waiting(memory):
+        names = [*get_cart_names(memory).values(), memory["preview"]["restaurant_name"]]
+        memory["has_other_question"] = asks_something_else(reply, names)
 
 
 def has_read_order(turn: Turn) -> bool:
@@ -202,6 +225,7 @@ def ask(turn: Turn, memory: Memory, values: dict, language: str) -> str:
             turn.emit(event)
     else:
         turn.emit({"type": "clarify", "question": question, "options": options})
+    note_question(memory, question)
     return question
 
 

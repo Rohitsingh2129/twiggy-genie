@@ -23,6 +23,7 @@ export function Checkout({ onPlaced }: { onPlaced: (order: Order) => void }) {
   const { preview, problem, failure, isBusy, isPlacing, makePreview, place } = useCheckout();
   const { announce, notify } = useNotices();
   const { isUpdating, refreshAfterChange } = useAutoPreview();
+  const { isOpen: isGenieOpen } = useGeniePanel();
   const heading = useRef<HTMLHeadingElement>(null);
   const itemsHeading = useRef<HTMLHeadingElement>(null);
   const review = useRef<HTMLDivElement>(null);
@@ -88,15 +89,18 @@ export function Checkout({ onPlaced }: { onPlaced: (order: Order) => void }) {
             <CheckoutItems heading={itemsHeading} cart={cart} items={isCurrent ? preview.items : cart.items}
               hasPrices={isCurrent} isUpdating={isUpdating} isLocked={isLocked} onChange={refreshAfterChange} />
             <DeliveryDetails preview={isCurrent && !isUpdating ? preview : null} isUpdating={isUpdating} />
-            <JumpBar total={canReview ? preview.total : null} isUpdating={isWaitingForTotal}
-              onPress={() => goTo(review.current?.querySelector("h2"))} />
+            <JumpBar total={canReview ? preview.total : null} isUpdating={isWaitingForTotal} isReplaced={problem === "replaced"}
+              onPress={() => {
+                if (problem === "replaced" && !isBusy) renew();
+                goTo(review.current?.querySelector("h2"));
+              }} />
           </div>
           <div ref={review} className="min-w-0 pt-3 [&_h2]:scroll-mt-10">
             {isWaitingForTotal ? <UpdatingPanel />
               : failure ? <FailurePanel failure={failure} isWaiting={isBusy} onRetry={renew} onChangeDishes={() => goTo(itemsHeading.current)} />
               : !preview ? <AskPanel isWaiting={isBusy} onAsk={renew} />
               : (
-                <PreviewSlip preview={preview} problem={problem} madeBy="checkout" isWaiting={isBusy}
+                <PreviewSlip preview={preview} problem={problem} madeBy="checkout" isNewerInView={isGenieOpen} isWaiting={isBusy}
                   onPlace={() => void placeOrder()} onRenew={renew}
                   onChange={failed.length ? () => goTo(itemsHeading.current) : undefined}
                   items={<>{isCurrent && <DishNames items={preview.items} />}</>} />
