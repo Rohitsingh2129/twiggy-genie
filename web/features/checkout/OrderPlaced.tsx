@@ -32,7 +32,7 @@ export function OrderPlaced({ order, onNewCheckout }: { order: Order; onNewCheck
           <PlacedSlip order={order} />
           {hasNewDishes && <Button onClick={() => { focusMain(); onNewCheckout(); }}>Check out your new cart</Button>}
         </div>
-        <section aria-label="Order progress" className="justify-self-start rounded-sm border border-rule bg-ticket p-4 @max-4xl:w-full @4xl:px-8">
+        <section aria-label="Order progress" className="justify-self-start rounded-card border border-rule bg-card p-4 @max-4xl:w-full @4xl:px-8">
           <Tiffin order={order} />
         </section>
       </div>

@@ -43,7 +43,9 @@ With `MOCK=1` the route handlers answer from `../data/*.json` and a "Demo data" 
 |---|---|
 | Clarifying question | Something nice for dinner |
 | Allergen refusal | I want peanut chikki (with a peanut allergy saved) |
-| Order above ₹2,000 | Order 20 of your best dish for the office |
+| Order above ₹2,000 | Order 30 of your best dish for the office |
+| Options, then another | Something spicy under 300, then "any alternative?" or "the second one" |
+| Allergy to save | I'm allergic to peanuts |
 | Expired preview | Show a quick preview (with something in the cart) |
 | Closed restaurant | Order from, then the name of a closed restaurant |
 | Dropped connection | Show me a network error, then retry |
@@ -84,14 +86,17 @@ The full API is in [docs/API_CONTRACT.md](../docs/API_CONTRACT.md).
 | `/checkout` | Preview, safety receipt and Place order |
 | `/chat` | Genie as a full page. Everywhere else it opens as a panel |
 | `/orders`, `/orders/[id]` | History and tracking |
-| `/profile` | Address, diet, allergens, budget and log out |
+| `/profile` | Address, diet, allergens, budget, colours and log out |
+| `/credits` | Who took each food photo, with its licence |
 
 ## Folders
 
 | Folder | Contents |
 |---|---|
 | `app/` | Pages and route handlers. Pages are thin and only place features. |
-| `components/` | App shell, header, bottom bar, dish row, Add button, fields, cuisine illustrations |
+| `components/` | App shell, header, bottom bar, dish row, Add button, fields, theme switch, food photo, cuisine illustrations |
+| `components/brand` | The Twiggy and Genie logos |
+| `public/food` | Food photos and `credits.json` |
 | `features/home` | Home page |
 | `features/search` | Search results and filters |
 | `features/menu` | Restaurant menu |
@@ -102,9 +107,27 @@ The full API is in [docs/API_CONTRACT.md](../docs/API_CONTRACT.md).
 | `features/account` | Landing, signup, login, profile |
 | `features/orders` | Tracking, history, reorder, group orders, suggestions |
 | `features/report` | Safety test results |
-| `state/` | React contexts: profile, cart, chat, checkout, Genie panel, search, notices |
+| `features/credits` | Photo credits |
+| `state/` | React contexts: profile, cart, chat, checkout, Genie panel, search, theme, notices |
 | `lib/` | Types, API client, stream reader, formatting, feature flags |
 | `lib/server/` | Cookies, forwarding and the demo server. Never sent to the browser. |
+
+## Colours and photos
+
+- Every colour is a token in `app/globals.css`, written once as `light-dark(light, dark)`. Components never name a colour, so dark mode needs no code of its own.
+- An element with `data-look="genie"` turns the same tokens violet for everything inside it. The panel, the phone sheet and `/chat` use it.
+- Mango is for the one main action on a screen.
+- The choice (Light, Dark or System) is in the cookie `twiggy_theme`. `app/layout.tsx` reads it on the server and sets `data-theme` on `<html>`, so the page never flashes. `state/theme.tsx` handles changes.
+- `components/food/FoodPhoto.tsx` draws every photo in a fixed 4:3 frame. `lib/food.ts` finds the photo from the dish name without its size, or from the restaurant's cuisine and id. A dish without a photo gets the drawing of its cuisine.
+- To add or replace a photo, save it as `public/food/<dish-name>.webp` (640 x 480, under 60 KB), set `hasPhoto` in `lib/food-photos.json` and add its author, licence and link to `public/food/credits.json`. Use only open licences.
+
+## Options from Genie
+
+- `features/chat/DishesPart.tsx` shows Genie's options as rows with a photo and the reason the server gives.
+- Add and Swap call the cart API directly, through `state/cart.tsx`, without Genie. Swap adds the new dish first and removes the old one only if that worked. As soon as the cart has a dish, Genie shows two buttons: "Go to checkout" opens the same cart there, and "Order here" asks Genie for a preview in the chat, which still waits for a yes.
+- `SaveAllergensPart.tsx` offers to save an allergy told only to Genie. Nothing is saved without that tap.
+- `ToolSteps.tsx` folds two or more tool steps into one line, such as "Checked 3 things".
+- Home hides cuisines that have no restaurant in the user's city.
 
 ## Feature flags
 

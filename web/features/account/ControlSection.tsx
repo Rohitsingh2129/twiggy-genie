@@ -15,18 +15,16 @@ const PROMISES = [
 
 export function ControlSection() {
   return (
-    <section aria-labelledby="control" className="border-t border-rule">
-      <div className="mx-auto grid max-w-7xl gap-x-16 gap-y-8 px-4 py-16 lg:grid-cols-[1fr_1.7fr] lg:px-8 lg:py-24">
-        <h2 id="control" className="type-wide text-3xl font-extrabold sm:text-4xl">You stay in charge of the order</h2>
-        <dl>
-          {PROMISES.map(({ title, text }) => (
-            <div key={title} className="border-t-2 border-aubergine pt-4 pb-8 last:pb-0">
-              <dt className="type-ticket text-2xl font-bold leading-tight sm:text-3xl">{title}</dt>
-              <dd className="mt-2 max-w-[58ch] text-lg">{text}</dd>
-            </div>
-          ))}
-        </dl>
-      </div>
+    <section aria-labelledby="control" className="mx-auto max-w-7xl px-4 py-14 lg:px-8 lg:py-20">
+      <h2 id="control" className="type-wide text-3xl font-extrabold sm:text-4xl">You stay in charge of the order</h2>
+      <dl className="mt-8 grid gap-4 lg:grid-cols-3 lg:gap-6">
+        {PROMISES.map(({ title, text }) => (
+          <div key={title} className="rounded-card border border-rule bg-card p-6">
+            <dt className="text-xl font-bold leading-tight">{title}</dt>
+            <dd className="mt-3 text-soft">{text}</dd>
+          </div>
+        ))}
+      </dl>
     </section>
   );
 }

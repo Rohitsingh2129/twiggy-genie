@@ -6,14 +6,14 @@ import type { Part } from "@/state/chat-reducer";
 import { LiveMark } from "./LiveMark";
 import { readable, runningText, seconds } from "./tool-text";
 
-type ToolPart = Extract<Part, { kind: "tool" }>;
+export type ToolPart = Extract<Part, { kind: "tool" }>;
 
 /** One tool call as a plain sentence. It opens to show what went in and out.
  *  Memoised because the reply around it renders again for every word. */
 export const ToolTrace = memo(function ToolTrace({ tool }: { tool: ToolPart }) {
   return (
-    <details className="group @2xl:first:-mt-2">
-      <summary className="flex min-h-11 list-none items-center gap-2 py-1.5 text-aubergine-soft hover:text-aubergine [&::-webkit-details-marker]:hidden">
+    <details className="group">
+      <summary className="flex min-h-11 list-none items-center gap-2 py-1.5 text-soft hover:text-ink [&::-webkit-details-marker]:hidden">
         <StatusMark status={tool.status} />
         <span className="wrap-any">{sentence(tool)}</span>
         {tool.duration_ms !== null && <span className="tabular whitespace-nowrap text-[0.9375rem]">{seconds(tool.duration_ms)}</span>}
@@ -42,8 +42,8 @@ function outputText(tool: ToolPart): string {
 function StatusMark({ status }: { status: ToolPart["status"] }) {
   switch (status) {
     case "running": return <LiveMark />;
-    case "ok": return <><Icon name="check" className="size-4 text-leaf" /><span className="sr-only">Done: </span></>;
-    case "failed": return <span className="flex shrink-0 items-center gap-1 font-semibold text-rani-ink"><Icon name="alert" className="size-4" />Failed</span>;
+    case "ok": return <><Icon name="check" className="size-4 text-veg" /><span className="sr-only">Done: </span></>;
+    case "failed": return <span className="flex shrink-0 items-center gap-1 font-semibold text-danger"><Icon name="alert" className="size-4" />Failed</span>;
     case "stopped": return <Icon name="stop" className="size-4" />;
   }
 }
@@ -53,7 +53,7 @@ function Payload({ title, text }: { title: string; text: string }) {
     <div>
       <p className="font-semibold">{title}</p>
       {/* Focusable so the keyboard can scroll it. */}
-      <pre tabIndex={0} role="region" aria-label={title} className="mt-1 max-h-56 overflow-y-auto whitespace-pre-wrap bg-ticket px-3 py-2 font-mono text-[0.9375rem] leading-normal wrap-any">{text}</pre>
+      <pre tabIndex={0} role="region" aria-label={title} className="mt-1 max-h-56 overflow-y-auto whitespace-pre-wrap rounded-sm bg-card px-3 py-2 font-mono text-[0.9375rem] leading-normal wrap-any">{text}</pre>
     </div>
   );
 }

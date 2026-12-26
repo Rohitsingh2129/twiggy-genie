@@ -18,6 +18,8 @@ import { RestaurantCard } from "./RestaurantCard";
 import { countInWords, needsKey } from "./results";
 import { PANEL_ID, ResultTabs, tabId } from "./ResultTabs";
 
+const FIRST_ROW = 3;
+
 export function SearchPage() {
   const { search, change } = useSearch();
   const { profile, error } = useProfile();
@@ -61,7 +63,7 @@ function Results({ profile, search, onChange }: { profile: Profile; search: Sear
     <>
       <ResultTabs active={tab} counts={{ dishes: known(dishes), restaurants: known(restaurants) }} onOpen={(next) => onChange({ tab: next })} />
       <div ref={panel} role="tabpanel" id={PANEL_ID} aria-labelledby={tabId(tab)} tabIndex={-1} aria-busy={shown.isLoading} className="pt-4">
-        {count !== 0 && <h2 className="mb-4 min-h-6 text-[1.0625rem] leading-normal font-normal text-aubergine-soft tabular">{countText ?? (shown.error ? "Results" : "Loading results")}</h2>}
+        {count !== 0 && <h2 className="mb-4 min-h-6 text-[1.0625rem] leading-normal font-normal text-soft tabular">{countText ?? (shown.error ? "Results" : "Loading results")}</h2>}
         {shown.error && <div className="mb-4"><ErrorNote message={shown.error} onRetry={shown.reload} /></div>}
         {shown.isLoading && !hasOldResults && <CardGridSkeleton look={tab === "dishes" ? "dish" : "restaurant"} label={`Loading ${tab}`} />}
         {hasOldResults && (
@@ -84,7 +86,7 @@ function RestaurantResults({ restaurants }: { restaurants: Restaurant[] }) {
   const closed = restaurants.filter((it) => !it.is_open);
   return (
     <>
-      {open.length > 0 && <CardGrid>{open.map((it) => <RestaurantCard key={it.id} restaurant={it} />)}</CardGrid>}
+      {open.length > 0 && <CardGrid>{open.map((it, index) => <RestaurantCard key={it.id} restaurant={it} isFirst={index < FIRST_ROW} />)}</CardGrid>}
       {closed.length > 0 && (
         <>
           <h2 className={`mb-4 text-xl ${open.length ? "mt-8" : ""}`}>Closed now</h2>

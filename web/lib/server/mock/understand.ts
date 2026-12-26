@@ -1,5 +1,7 @@
 import { ALLERGENS, CUISINES, type Allergen, type Cuisine } from "@/lib/types";
+import type { Dish } from "@/lib/types";
 import { dishes, restaurants } from "./data";
+import type { SortBy } from "./options";
 
 /** A small rule-based stand-in for the real agent's language understanding. */
 export interface Wanted {
@@ -15,6 +17,7 @@ export interface Wanted {
   quantity: number | null;
   restaurantId: string | null;
   surprise: boolean;
+  sortBy: SortBy;
 }
 
 const HINDI: [RegExp, string][] = [
@@ -75,8 +78,28 @@ export function understand(message: string): Wanted {
     jainOnly: /\bjain\b/.test(text),
     spicy: /spicy|chilli|hot\b/.test(text),
     restaurantId: restaurant?.id ?? null,
-    surprise: /surprise|recommend|anything|best/.test(text),
+    surprise: /surprise|you choose|you decide|recommend|anything|your best/.test(text),
+    sortBy: /cheapest/.test(text) ? "price" : /top rated|best rated/.test(text) ? "rating" : /fastest|quickest/.test(text) ? "eta" : "best",
   };
+}
+
+export const wantsOthers = (text: string) =>
+  /alternative|(?:some|any)thing (?:else|different)|(?:other|another|more|different) (?:options?|dish(?:es)?)|what else|show more|cheaper|kuch aur|koi aur|aur (?:kuch|dikhao)|कुछ और|और दिखाओ/.test(text);
+
+const ORDINALS = [/\b(?:first|1st|pehla)\b|पहला/, /\b(?:second|2nd|doosra|dusra)\b|दूसरा/, /\b(?:third|3rd|teesra)\b|तीसरा/, /\b(?:fourth|4th|chautha)\b|चौथा/, /\b(?:fifth|5th)\b/];
+
+/** The option a message like "the second one", "the cheapest" or a name picks. */
+export function findPick(text: string, options: Dish[]): Dish | null {
+  if (!options.length || text.includes("?")) return null;
+  const place = ORDINALS.findIndex((pattern) => pattern.test(text));
+  if (place >= 0) return options[place] ?? null;
+  const best = (score: (dish: Dish) => number) => options.reduce((a, b) => (score(b) < score(a) ? b : a));
+  if (/^(?:the )?cheapest(?: one)?\W*$/.test(text)) return best((dish) => dish.price);
+  if (/^(?:the )?(?:top|best) rated(?: one)?\W*$/.test(text)) return best((dish) => -dish.rating);
+  if (/^(?:the )?fastest(?: one)?\W*$/.test(text)) return best((dish) => dish.eta_minutes);
+  if (options.length === 1 && /^(?:yes|ok|okay|sure|haan)\b/.test(text)) return options[0]!;
+  const named = options.filter((dish) => text.includes(baseName(dish.name)));
+  return named.length === 1 ? named[0]! : null;
 }
 
 export const isSpecific = (wanted: Wanted) =>

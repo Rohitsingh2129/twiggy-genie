@@ -142,6 +142,28 @@ class Order(Base):
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class GenieTurn(Base):
+    """What one message to Genie used and cost. The chat itself is in LangGraph's tables."""
+
+    __tablename__ = "genie_turns"
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    conversation_id: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=get_now, index=True
+    )
+    model: Mapped[str | None]  # null when no model answered
+    llm_requests: Mapped[int]
+    input_tokens: Mapped[int]
+    cached_tokens: Mapped[int]
+    output_tokens: Mapped[int]
+    tool_calls: Mapped[list[dict]] = mapped_column(JSONB)
+    duration_ms: Mapped[int]
+    error: Mapped[str | None]
+    cost_usd: Mapped[Decimal | None] = mapped_column(Numeric(12, 8))  # null when unknown
+
+
 class OrderItem(Base):
     """A copy, so an old order stays the same when the menu changes."""
 

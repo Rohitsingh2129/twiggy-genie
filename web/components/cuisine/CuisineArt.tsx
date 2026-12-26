@@ -21,11 +21,11 @@ const ART: Record<Cuisine, ComponentType> = {
 };
 
 /** One drawing per cuisine. They stand for a kind of cooking, never for a
- *  dish on sale. All share this 200 by 200 canvas and its aubergine line. */
+ *  dish on sale. All share this 200 by 200 canvas and its dark line. */
 export function CuisineArt({ cuisine, className = "size-18" }: { cuisine: Cuisine; className?: string }) {
   const Drawing = ART[cuisine];
   return (
-    <svg viewBox="0 0 200 200" aria-hidden="true" focusable="false" className={`shrink-0 stroke-aubergine ${className}`}
+    <svg viewBox="0 0 200 200" aria-hidden="true" focusable="false" className={`shrink-0 stroke-art-line ${className}`}
       fill="none" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round">
       {/* The server could send a cuisine this version doesn't know. */}
       {Drawing && <Drawing />}

@@ -37,7 +37,7 @@ export function GroupJoinForm({ hostName, isBusy, onJoin }: GroupJoinFormProps) 
       </fieldset>
       <div className="grid justify-items-start gap-2">
         <Button type="submit" look="main" disabled={isBusy}>Join and see the menu</Button>
-        <p className="text-aubergine-soft">{hostName} can see your diet and allergens. Everyone in this order can see your name and dishes.</p>
+        <p className="text-soft">{hostName} can see your diet and allergens. Everyone in this order can see your name and dishes.</p>
       </div>
     </form>
   );

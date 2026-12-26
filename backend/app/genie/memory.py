@@ -20,19 +20,41 @@ from app.db import CONNECT_TIMEOUT_SECONDS, DATABASE_URL
 
 RECENT_TURNS = 6
 MAX_KNOWN_DISHES = 200
+MAX_SHOWN = 100
 
 
 class Memory(TypedDict):
+    """`focus` is the cart dish last added or talked about, `options` are the dishes on offer,
+    and `replaces` is the cart dish they would take the place of."""
+
     allergens: list[str]
     known_dishes: dict[str, dict]
     preview: dict | None
     cart_version: int | None
+    cart_lines: dict[str, dict]
     has_ordered: bool
+    limit: int | None
+    options: list[dict]
+    shown: list[str]
+    focus: str | None
+    replaces: dict | None
+    may_start_new_cart: bool
 
 
 def copy_memory(saved: Memory | None) -> Memory:
     empty = Memory(
-        allergens=[], known_dishes={}, preview=None, cart_version=None, has_ordered=False
+        allergens=[],
+        known_dishes={},
+        preview=None,
+        cart_version=None,
+        cart_lines={},
+        has_ordered=False,
+        limit=None,
+        options=[],
+        shown=[],
+        focus=None,
+        replaces=None,
+        may_start_new_cart=False,
     )
     memory = {**empty, **(saved or {})}
     memory["known_dishes"] = dict(memory["known_dishes"])
@@ -43,9 +65,14 @@ def learn_dishes(memory: Memory, dishes: list[dict]) -> None:
     known = memory["known_dishes"]
     for dish in dishes:
         known.pop(dish["id"], None)
-        known[dish["id"]] = {"name": dish["name"], "allergens": dish["allergens"]}
+        known[dish["id"]] = {name: dish[name] for name in ("name", "price", "allergens")}
     for dish_id in list(known)[:-MAX_KNOWN_DISHES]:
         del known[dish_id]
+
+
+def note_shown(memory: Memory, dish_ids: list[str]) -> None:
+    before = [dish_id for dish_id in memory["shown"] if dish_id not in dish_ids]
+    memory["shown"] = [*before, *dish_ids][-MAX_SHOWN:]
 
 
 def is_preview_waiting(memory: Memory) -> bool:

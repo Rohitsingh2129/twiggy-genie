@@ -26,7 +26,7 @@ export function RestaurantMenu({ restaurantId, groupControls }: { restaurantId: 
 
   return (
     <div className="mx-auto max-w-6xl px-4 pt-2 pb-6 lg:px-8">
-      <Link href="/search?tab=restaurants" className="inline-flex min-h-11 items-center gap-1 underline decoration-edge underline-offset-4 hover:decoration-aubergine">
+      <Link href="/search?tab=restaurants" className="inline-flex min-h-11 items-center gap-1 underline decoration-edge underline-offset-4 hover:decoration-link">
         <Icon name="chevron" className="size-4 rotate-180" />All restaurants
       </Link>
       {error && <div className="mt-4"><ErrorNote message={error} onRetry={reload} /></div>}

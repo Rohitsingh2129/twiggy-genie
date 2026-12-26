@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/Button";
+import { Bubble } from "./Bubble";
 import { langOf } from "./text-language";
 
 interface ClarifyPartProps {
@@ -15,7 +16,7 @@ interface ClarifyPartProps {
 export function ClarifyPart({ question, options, canAnswer, isStreaming, onAnswer }: ClarifyPartProps) {
   return (
     <div className="grid gap-3">
-      <p lang={langOf(question)} className="font-semibold wrap-any">{question}</p>
+      <Bubble lang={langOf(question)} className="font-semibold">{question}</Bubble>
       {canAnswer && options.length > 0 && (
         <>
           <ul className="flex flex-wrap gap-2">
@@ -25,10 +26,10 @@ export function ClarifyPart({ question, options, canAnswer, isStreaming, onAnswe
               </li>
             ))}
           </ul>
-          <p className="text-aubergine-soft">Or type your own answer below.</p>
+          <p className="text-soft">Or type your own answer below.</p>
         </>
       )}
-      {!canAnswer && options.length > 0 && <p className="text-aubergine-soft wrap-any">Choices were {options.join(", ")}.</p>}
+      {!canAnswer && options.length > 0 && <p className="text-soft wrap-any">Choices were {options.join(", ")}.</p>}
     </div>
   );
 }

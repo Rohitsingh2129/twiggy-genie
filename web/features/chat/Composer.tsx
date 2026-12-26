@@ -78,28 +78,26 @@ export function Composer({ isStreaming, hasMainAction, focusesOnOpen, onSend, on
   };
 
   return (
-    <div className="shrink-0 border-t border-edge bg-ticket">
-      <div className="mx-auto max-w-3xl px-4 py-3 @3xl:px-8">
-        {/* Narrow places need the height for the conversation. */}
-        <label htmlFor={id} className="mb-1.5 block font-semibold @max-2xl:sr-only">Message Genie</label>
-        <textarea ref={box} id={id} rows={1} maxLength={LIMIT} value={text} lang={langOf(text)} enterKeyHint="send"
-          placeholder="Something spicy under 300" aria-describedby={`${id}-note`} onKeyDown={onKeyDown}
-          onChange={(event) => { cancel(); setText(event.target.value); }}
-          className="block max-h-36 min-h-11 w-full resize-none rounded-sm border border-edge px-3 py-2 placeholder:text-aubergine-soft wrap-any" />
-        <p id={`${id}-note`} className="text-aubergine-soft">
-          {left <= WARN_AT && `${left} of ${LIMIT} characters left`}
-        </p>
-        {voice.problem && <p role="status" className="mt-1 text-rani-ink">{voice.problem}</p>}
-        <div className="mt-2 flex items-center gap-2">
-          {isOn("voice") && voice.isSupported && (
-            <VoiceInput isListening={voice.isListening} language={language} onLanguage={setLanguage} onStart={listen} onFinish={voice.finish} />
-          )}
-          {tools}
-          {/* One button for both jobs, so keyboard focus stays on it. */}
-          <Button look={isStreaming || hasMainAction ? "plain" : "main"} onClick={isStreaming ? onStop : submit} className="ml-auto min-w-24">
-            <Icon name={isStreaming ? "stop" : "send"} />{isStreaming ? "Stop" : "Send"}
-          </Button>
-        </div>
+    <div className="mx-auto max-w-3xl px-4 py-3 @3xl:px-8">
+      {/* Narrow places need the height for the conversation. */}
+      <label htmlFor={id} className="mb-1.5 block font-semibold @max-2xl:sr-only">Message Genie</label>
+      <textarea ref={box} id={id} rows={1} maxLength={LIMIT} value={text} lang={langOf(text)} enterKeyHint="send"
+        placeholder="Something spicy under 300" aria-describedby={`${id}-note`} onKeyDown={onKeyDown}
+        onChange={(event) => { cancel(); setText(event.target.value); }}
+        className="block max-h-36 min-h-12 w-full resize-none rounded-card border border-edge bg-page px-4 py-2.5 placeholder:text-soft wrap-any focus-visible:border-link" />
+      <p id={`${id}-note`} className="text-soft">
+        {left <= WARN_AT && `${left} of ${LIMIT} characters left`}
+      </p>
+      {voice.problem && <p role="status" className="mt-1 text-danger">{voice.problem}</p>}
+      <div className="mt-2 flex items-center gap-1 @sm:gap-2">
+        {isOn("voice") && voice.isSupported && (
+          <VoiceInput isListening={voice.isListening} language={language} onLanguage={setLanguage} onStart={listen} onFinish={voice.finish} />
+        )}
+        {tools}
+        {/* One button for both jobs, so keyboard focus stays on it. */}
+        <Button look={isStreaming || hasMainAction ? "plain" : "main"} onClick={isStreaming ? onStop : submit} className="ml-auto min-w-24">
+          <Icon name={isStreaming ? "stop" : "send"} />{isStreaming ? "Stop" : "Send"}
+        </Button>
       </div>
     </div>
   );

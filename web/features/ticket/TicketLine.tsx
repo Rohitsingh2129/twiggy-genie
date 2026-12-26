@@ -40,21 +40,21 @@ export function TicketLine({ item, delay }: { item: CartItem; delay: number }) {
       animate={{ height: "auto", clipPath: PRINTED }}
       exit={{ height: 0, opacity: 0, transition: { duration: 0.16, delay: 0.24 } }}
       transition={{ height: { duration: 0.12, delay }, clipPath: { duration: 0.32, delay: delay + 0.05, ease: steps(16) } }}
-      className={`border-b border-dashed border-rule ${isPresent ? "" : "overflow-hidden text-aubergine-soft"}`}>
+      className={`border-b border-dashed border-rule ${isPresent ? "" : "overflow-hidden text-soft"}`}>
       <div className="grid grid-cols-[2.25rem_1fr_auto] gap-x-1 py-3">
         <span className="text-2xl leading-6 font-bold"><InkNumber value={item.quantity} /></span>
         <h3 className="min-w-0 text-xl leading-6 font-semibold wrap-any">
-          <span className={`bg-[linear-gradient(var(--color-rani),var(--color-rani))] bg-[position:0_55%] bg-no-repeat transition-[background-size] duration-200 ${isPresent ? "bg-[length:0%_2px]" : "bg-[length:100%_2px]"}`}>{item.name}</span>
+          <span className={`decoration-2 transition-[text-decoration-color] duration-200 ${isPresent ? "decoration-transparent" : "line-through decoration-chilli"}`}>{item.name}</span>
         </h3>
         <span className="pl-2 text-xl leading-6 font-semibold">{rupees(item.line_total)}</span>
-        <p className="col-start-2 col-end-4 mt-1 flex flex-wrap gap-x-3 text-aubergine-soft">
+        <p className="col-start-2 col-end-4 mt-1 flex flex-wrap gap-x-3 text-soft">
           <VegMark type={item.veg_type} />
           {item.quantity > 1 && <span>{rupees(item.price)} each</span>}
         </p>
         <div className="col-start-2 col-end-4 mt-2 flex items-center justify-between">
           <QuantityStepper name={spokenName} quantity={item.quantity} onChange={(quantity) => { if (!isBusy) void setQuantity(item, quantity); }} />
           <button type="button" data-remove aria-label={`Remove ${spokenName}`} aria-disabled={isBusy} onClick={() => { if (!isBusy) void remove(item); }}
-            className="-mr-2 min-h-11 px-2 underline decoration-edge underline-offset-4 hover:decoration-aubergine">Remove</button>
+            className="-mr-2 min-h-11 px-2 underline decoration-edge underline-offset-4 hover:decoration-link">Remove</button>
         </div>
       </div>
     </motion.li>

@@ -1,6 +1,6 @@
 import { useId, type ComponentProps, type ReactNode } from "react";
 
-const CONTROL = "min-h-11 w-full rounded-sm border border-edge bg-ticket px-3 py-2 text-aubergine placeholder:text-aubergine-soft aria-invalid:border-2 aria-invalid:border-rani-ink";
+const CONTROL = "min-h-11 w-full rounded-sm border border-edge bg-card px-3 py-2 text-ink placeholder:text-soft aria-invalid:border-2 aria-invalid:border-danger";
 
 interface Extras { label: string; hint?: string; error?: string }
 
@@ -13,7 +13,7 @@ function FieldShell({ id, label, hint, error, children }: Extras & { id: string;
     <div className="grid gap-1.5">
       <label htmlFor={id} className="font-semibold">{label}</label>
       {children}
-      {(error || hint) && <p id={`${id}-note`} className={error ? "text-rani-ink" : "text-aubergine-soft"}>{error ?? hint}</p>}
+      {(error || hint) && <p id={`${id}-note`} className={error ? "text-danger" : "text-soft"}>{error ?? hint}</p>}
     </div>
   );
 }

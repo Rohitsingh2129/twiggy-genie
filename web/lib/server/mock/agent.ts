@@ -1,13 +1,13 @@
-import { askAgain, rupees } from "@/lib/format";
+import { askAgain, plural, rupees } from "@/lib/format";
 import type { ChatEvent, Dish, ShownPreview } from "@/lib/types";
-import { addToCart, buildPreview, setQuantity, toCart } from "./cart";
+import { addToCart, buildPreview, removeLine, setQuantity, toCart } from "./cart";
 import { PREVIEW_SECONDS } from "./checkout";
-import { findRestaurant } from "./data";
+import { allergenWords, findRestaurant } from "./data";
 import { Failure } from "./failure";
 import { listOrders, placeOrder } from "./orders";
 import { cuisineOptions, describeSearch, searchDishes } from "./search";
 import type { Account, Conversation } from "./store";
-import { isSpecific, normalise, understand, type Wanted } from "./understand";
+import { findPick, isSpecific, nameMatches, normalise, understand, wantsOthers, type Wanted } from "./understand";
 
 /** The demo stand-in for the Python agent. It follows simple rules, streams the
  *  same events and keeps the same promise: no order without a confirmed preview. */
@@ -80,10 +80,13 @@ async function* confirm(account: Account, shown: ShownPreview | undefined, signa
   yield* say(`Done. ${order.restaurant_name} has your order, and it should reach you in about ${order.eta_minutes} minutes.`);
 }
 
-async function* addDish(account: Account, dish: Dish, quantity: number): Events {
+/** Adds the dish, takes the old one out only after that, and checks the order. */
+async function* addDish(account: Account, chat: Conversation, dish: Dish, quantity: number): Events {
+  const replaces = account.cart.lines.some((line) => line.dish_id === chat.replaces?.dish_id) ? chat.replaces : null;
+  const isWholeSwap = replaces !== null && account.cart.lines.length === 1 && account.cart.lines[0]!.dish_id === replaces.dish_id;
   const error = yield* tool("add_to_cart", { dish_id: dish.id, quantity }, () => {
     try {
-      addToCart(account, dish.id, { quantity });
+      addToCart(account, dish.id, { quantity, replace: isWholeSwap });
       return { value: null, summary: `Added ${quantity} × ${dish.name}`, output: { dish_id: dish.id, quantity } };
     } catch (failure) {
       if (!(failure instanceof Failure)) throw failure;
@@ -91,11 +94,41 @@ async function* addDish(account: Account, dish: Dish, quantity: number): Events 
     }
   });
   if (error) return yield* say(`${error} Finish or clear your cart first.`);
+  if (replaces) {
+    yield* tool("update_cart_item", { dish_id: replaces.dish_id, quantity: 0 }, () => {
+      removeLine(account, replaces.dish_id, null);
+      return { value: null, summary: `Removed ${replaces.name}`, output: { dish_id: replaces.dish_id } };
+    });
+  }
+  Object.assign(chat, { options: [], replaces: null, focus: dish.id });
   yield { type: "cart", cart: toCart(account) };
-  yield* say(`${quantity} × ${dish.name} from ${dish.restaurant_name} is on your cart.`);
+  yield* preview(account, PREVIEW_SECONDS);
 }
 
-async function* search(account: Account, wanted: Wanted, message: string): Events {
+/** Names a reason only when it is true of every dish. */
+function explainUnsafe(unsafe: Dish[]): string {
+  const start = plural(unsafe.length, "dish matches", "dishes match");
+  const shared = unsafe[0]!.conflicts.find((reason) => unsafe.every((dish) => dish.conflicts.includes(reason)));
+  if (!shared) return `${start}, but none fit your food rules. `;
+  return shared.startsWith("Contains") ? `${start}, but all contain ${shared.slice(9)}. ` : `${start}, but none are ${shared.replace(/^Not /, "")}. `;
+}
+
+function* showOptions(account: Account, chat: Conversation, dishes: Dish[], isAlternative: boolean): Generator<ChatEvent> {
+  if (account.preview) {
+    yield { type: "preview_closed", confirmation_id: account.preview.confirmation_id };
+    account.preview = null;
+  }
+  const { items } = toCart(account);
+  const picked = items.find((item) => chat.options.some((dish) => dish.id === item.dish_id));
+  const old = picked ?? items.find((item) => item.dish_id === chat.focus) ?? (items.length === 1 ? items[0] : undefined);
+  if (!isAlternative) chat.replaces = null;
+  else if (picked || !chat.options.length) chat.replaces = old ? { dish_id: old.dish_id, name: old.name } : null;
+  chat.options = dishes;
+  chat.shown.push(...dishes.map((dish) => dish.id));
+  yield { type: "dishes", dishes, replaces: chat.replaces };
+}
+
+async function* search(account: Account, chat: Conversation, wanted: Wanted, isAlternative = false): Events {
   const restaurant = wanted.restaurantId ? findRestaurant(wanted.restaurantId) : undefined;
   if (restaurant && restaurant.city !== account.profile.city) {
     return yield* say(`${restaurant.name} is in ${restaurant.city}, and you're in ${account.profile.city}. Want something closer?`);
@@ -104,41 +137,56 @@ async function* search(account: Account, wanted: Wanted, message: string): Event
     yield* tool("get_menu", { restaurant_id: restaurant.id }, () => ({
       value: null, summary: `Checked ${restaurant.name}, closed right now`, output: { id: restaurant.id, is_open: false },
     }));
-    yield* say(`${restaurant.name} is closed right now. These ${restaurant.cuisine} places are open.`);
-    return yield* search(account, { ...wanted, restaurantId: null, cuisine: restaurant.cuisine }, message);
+    yield* say(`${restaurant.name} is closed right now. These ${restaurant.cuisine} places are open. `);
+    return yield* search(account, chat, { ...wanted, restaurantId: null, cuisine: restaurant.cuisine });
   }
 
-  if (wanted.maxPrice) {
-    account.cart.budget = wanted.maxPrice;
-    account.cart.version++;
-    yield { type: "cart", cart: toCart(account) };
-  }
-  const input = { query: wanted.keywords.join(" ") || wanted.cuisine, max_price: wanted.maxPrice, max_eta: wanted.maxEta, diet: account.profile.diet, avoid: [...new Set([...account.profile.allergens, ...wanted.avoid])], city: account.profile.city };
+  chat.wanted = wanted;
+  const wantedNow = { ...wanted, avoid: [...new Set([...wanted.avoid, ...chat.avoid])] };
+  const inCart = account.cart.lines.map((line) => line.dish_id);
+  const input = { query: wanted.keywords.join(" ") || wanted.cuisine, max_price: wanted.maxPrice, max_eta: wanted.maxEta, diet: account.profile.diet, avoid: [...new Set([...account.profile.allergens, ...wantedNow.avoid])], city: account.profile.city };
   const result = yield* tool("search_restaurants", input, () => {
-    const value = searchDishes(account.profile, wanted);
-    return { value, summary: `Searched ${describeSearch(wanted)}, ${value.total} found${value.unsafe.length ? `, ${value.unsafe.length} left out` : ""}`, output: { total: value.total, dishes: brief(value.found) } };
+    const value = searchDishes(account.profile, wantedNow, isAlternative ? [...chat.shown, ...inCart] : []);
+    return { value, summary: `Searched ${describeSearch(wanted)}, ${plural(value.found.length, "option")}`, output: { dishes: brief(value.found) } };
   });
 
-  if (!result.found.length && result.unsafe.length) {
-    const reason = result.unsafe[0]!.conflicts.join(" and ").toLowerCase();
-    yield* say(`I won't add ${wanted.keywords.join(" ") || "that"}, because every match ${reason.startsWith("contains") ? reason : `is ${reason}`} and your profile says to avoid it. `);
-    const other = searchDishes(account.profile, { ...wanted, keywords: [], cuisine: null });
+  if (!result.found.length && result.closest && !isAlternative) {
+    yield* say(`Nothing that fits costs ${rupees(wanted.maxPrice!)} or less. The closest is ${rupees(result.closest.price)}.`);
+    return yield* showOptions(account, chat, [result.closest], false);
+  }
+  if (!result.found.length && result.unsafe.length && !isAlternative) {
+    yield* say(explainUnsafe(result.unsafe));
+    const other = searchDishes(account.profile, { ...wantedNow, keywords: [], cuisine: null });
     if (!other.found.length) return;
-    yield* say("These are safe for you instead.");
-    return yield { type: "dishes", dishes: other.found };
+    yield* say("These are something else, and safe for you.");
+    return yield* showOptions(account, chat, other.found, false);
   }
   if (!result.found.length) {
-    return yield { type: "clarify", question: "Nothing matches all of that. What should I change?", options: cuisineOptions(account.profile) };
+    return yield* say(isAlternative ? "That's everything that matches. Try another taste or a higher limit." : "Nothing in your city matches all of that. Try fewer words or a higher limit.");
   }
-  const best = result.found[0]!;
-  const wantsAdded = (wanted.keywords.length > 0 || wanted.surprise) && (wanted.quantity !== null || /\b(add|order)\b/.test(message));
-  if (wantsAdded) {
-    yield* addDish(account, best, wanted.quantity ?? 1);
-    if (/\border\b/.test(message) && account.cart.lines.length) yield* preview(account, PREVIEW_SECONDS);
-    return;
+
+  const [best] = result.found;
+  const isOneMatch = wanted.keywords.length > 0 && result.found.filter((dish) => nameMatches(dish.name, wanted.keywords)).length === 1;
+  if (best && !isAlternative && (wanted.surprise || isOneMatch)) {
+    if (wanted.surprise) yield* say(`I picked ${best.name}: ${best.reason}. `);
+    return yield* addDish(account, chat, best, wanted.quantity ?? 1);
   }
-  yield* say(result.unsafe.length ? `Here are the best matches. I left out ${result.unsafe.length} that don't suit your profile.` : "Here are the best matches near you.");
-  yield { type: "dishes", dishes: result.found };
+  yield* say(isAlternative ? "Here are some others. Your cart stays as it is until you pick one." : "Here are the best matches. Which one would you like?");
+  yield* showOptions(account, chat, result.found, isAlternative);
+}
+
+async function* changeQuantity(account: Account, chat: Conversation, quantity: number): Events {
+  const { items } = yield* tool("view_cart", {}, () => ({ value: toCart(account), summary: "Read your cart", output: { dishes: account.cart.lines.length } }));
+  if (!items.length) return yield { type: "clarify", question: "Your cart is empty. Which dish would you like?", options: cuisineOptions(account.profile) };
+  const added = items.filter((item) => chat.shown.includes(item.dish_id));
+  const line = items.find((item) => item.dish_id === chat.focus) ?? (items.length === 1 ? items[0] : added.length === 1 ? added[0] : undefined);
+  if (!line) return yield { type: "clarify", question: "Which dish do you mean?", options: items.slice(0, 4).map((item) => item.name) };
+  yield* tool("update_cart_item", { dish_id: line.dish_id, quantity }, () => {
+    setQuantity(account, line.dish_id, line.person?.id ?? null, quantity);
+    return { value: null, summary: `Your cart has ${quantity} × ${line.name}`, output: { dish_id: line.dish_id, quantity } };
+  });
+  yield { type: "cart", cart: toCart(account) };
+  yield* preview(account, PREVIEW_SECONDS);
 }
 
 const YES = /^(yes|yep|haan|haan ?ji|हाँ|हां|confirm)(,? (please|place it|place the order))?[.! ]*$/;
@@ -159,7 +207,8 @@ async function* respond(account: Account, chat: Conversation, { message, shown, 
     yield* say("Let me look at what's");
     throw new Error("Demo: the connection drops here");
   }
-  if (YES.test(text)) return yield* confirm(account, shown, signal);
+  const isPickingClosest = chat.options.length === 1 && !account.preview;
+  if (YES.test(text) && !isPickingClosest) return yield* confirm(account, shown, signal);
   if (NO.test(text) && account.preview) {
     yield { type: "preview_closed", confirmation_id: account.preview.confirmation_id };
     account.preview = null;
@@ -174,29 +223,55 @@ async function* respond(account: Account, chat: Conversation, { message, shown, 
     return yield { type: "order", order: latest, placed: false };
   }
 
-  const again = text.match(/make it (\d{1,2}|two|three|four|five)/);
-  if (again && account.cart.lines.length === 1) {
-    const quantity = understand(again[1]!).quantity ?? 2;
-    const line = account.cart.lines[0]!;
-    setQuantity(account, line.dish_id, line.person?.id ?? null, quantity);
-    yield { type: "cart", cart: toCart(account) };
-    return yield* say(`Changed to ${quantity}.`);
+  const again = text.match(/^make it (\d{1,2}|two|three|four|five)\W*$/);
+  if (again) return yield* changeQuantity(account, chat, understand(again[1]!).quantity ?? 2);
+
+  if (/allerg/.test(text)) {
+    const added = understand(text.replace(/allergic to|allergy to/, "without")).avoid.filter((it) => !chat.avoid.includes(it));
+    chat.avoid.push(...added);
+    const unsaved = added.filter((it) => !account.profile.allergens.includes(it));
+    if (unsaved.length) yield { type: "save_allergens", allergens: unsaved };
+    if (added.length && !isSpecific(understand(text.replace(/.*allerg\S*(?: to \S+)?/, "")))) {
+      return yield* say(`Noted. I'll leave out ${allergenWords(added)} in this chat.`);
+    }
+  }
+
+  const pick = findPick(text, chat.options);
+  if (pick) return yield* addDish(account, chat, pick, understand(message).quantity ?? chat.wanted?.quantity ?? 1);
+
+  if (wantsOthers(text)) {
+    const last = chat.wanted ?? understand("");
+    const { items } = toCart(account);
+    const prices = (chat.options.length ? chat.options : items).map((it) => it.price);
+    const isCheaper = /cheaper|sasta|सस्ता/.test(text) && prices.length > 0;
+    const others = { ...last, surprise: false, maxPrice: isCheaper ? Math.min(...prices) - 1 : chat.limit };
+    yield* search(account, chat, isCheaper ? { ...others, sortBy: "price" } : others, true);
+    chat.wanted = last;
+    return;
   }
 
   const request = chat.pending ? `${chat.pending} ${message}` : message;
   const wanted = understand(request);
-  if (!isSpecific(wanted)) {
+  if (!isSpecific(wanted) && !wanted.spicy) {
     chat.pending = request;
-    const question = again ? "Which dish do you mean?" : "What are you in the mood for?";
-    return yield { type: "clarify", question, options: cuisineOptions(account.profile) };
+    return yield { type: "clarify", question: "What are you in the mood for?", options: cuisineOptions(account.profile) };
   }
   chat.pending = null;
-  yield* search(account, wanted, request.toLowerCase());
+  if (/no (?:limit|budget)/.test(text)) chat.limit = null;
+  if (wanted.maxPrice) {
+    chat.limit = wanted.maxPrice;
+    account.cart.budget = wanted.maxPrice;
+    account.cart.version++;
+    yield { type: "cart", cart: toCart(account) };
+  }
+  yield* search(account, chat, { ...wanted, maxPrice: chat.limit });
 }
 
 export async function* chatEvents(account: Account, request: ChatRequest): Events {
   const { conversationId } = request;
-  const chat = account.conversations.get(conversationId) ?? { pending: null, hasDropped: false };
+  const chat = account.conversations.get(conversationId) ?? {
+    pending: null, hasDropped: false, wanted: null, options: [], shown: [], replaces: null, focus: null, limit: null, avoid: [],
+  };
   account.conversations.set(conversationId, chat);
   await pause(300);
   try {

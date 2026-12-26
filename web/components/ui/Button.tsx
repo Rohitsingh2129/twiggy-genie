@@ -1,12 +1,13 @@
 import Link from "next/link";
 import type { ComponentProps } from "react";
 
-type Look = "main" | "plain" | "quiet" | "danger";
+type Look = "main" | "plain" | "add" | "quiet" | "danger";
 const LOOKS: Record<Look, string> = {
-  main: "bg-turmeric text-aubergine hover:bg-turmeric-deep",
-  plain: "border border-edge bg-ticket text-aubergine hover:border-aubergine",
-  quiet: "text-aubergine underline underline-offset-4 decoration-edge hover:decoration-aubergine",
-  danger: "border border-rani-ink bg-ticket text-rani-ink hover:bg-rani-wash",
+  main: "bg-mango text-on-mango hover:bg-mango-deep",
+  plain: "border border-edge bg-card text-ink hover:border-link",
+  add: "border border-edge bg-tint text-on-tint hover:border-link",
+  quiet: "text-link underline underline-offset-4 decoration-edge hover:decoration-link",
+  danger: "border border-danger bg-card text-danger hover:bg-danger-wash",
 };
 const BASE = "inline-flex min-h-11 items-center justify-center gap-2 rounded-sm px-4 py-2 text-center font-semibold leading-tight transition-colors duration-150";
 

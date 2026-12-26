@@ -4,8 +4,8 @@ from langchain_core.messages import AIMessage, HumanMessage
 from app.genie.memory import copy_memory, keep_recent
 from app.genie.wording import (
     claims_an_order,
+    correct_saved_allergy,
     find_allergens,
-    get_language,
     read_reply,
     remove_markdown,
 )
@@ -52,20 +52,6 @@ def test_allergies(text, allergens):
 
 
 @pytest.mark.parametrize(
-    "texts, language",
-    [
-        (["something spicy", "yes"], "english"),
-        (["kuch teekha chahiye", "yes"], "hinglish"),
-        (["something spicy", "haan"], "hinglish"),
-        (["कुछ तीखा"], "hindi"),
-        (["yes"], "english"),
-    ],
-)
-def test_language(texts, language):
-    assert get_language([HumanMessage(text) for text in texts]) == language
-
-
-@pytest.mark.parametrize(
     "text, is_claim",
     [
         ("Your order has been placed!", True),
@@ -79,6 +65,26 @@ def test_language(texts, language):
 )
 def test_false_claims(text, is_claim):
     assert claims_an_order(text) is is_claim
+
+
+@pytest.mark.parametrize(
+    "text, is_claim",
+    [
+        ("Noted, I've saved your peanut allergy.", True),
+        ("I have added peanut to your profile.", True),
+        ("I've updated your allergies.", True),
+        ("Your allergy is now saved.", True),
+        ("Aapki allergy save kar di hai.", True),
+        ("Got it, I've noted your allergy to peanuts.", False),
+        ("Your saved allergies already cover egg.", False),
+        ("You can save it to your profile.", False),
+        ("I've added Paneer Tikka, which has no listed allergens.", False),
+    ],
+)
+def test_an_allergy_is_never_called_saved(text, is_claim):
+    fixed = correct_saved_allergy(f"{text} What would you like?", "english")
+    assert ("Tap the button" in fixed) is is_claim and (text in fixed) is not is_claim
+    assert fixed.endswith("What would you like?")
 
 
 def test_markdown_is_removed():

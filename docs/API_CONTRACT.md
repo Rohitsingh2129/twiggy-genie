@@ -92,7 +92,7 @@ Changing `city` empties the cart and closes any open group, because those dishes
 
 ## Dishes
 
-`GET /api/dishes` returns a list of dishes in the same shape, best match first and then best rated. It holds only dishes this user can order now: from open restaurants in the profile city, without anything that clashes with the profile. So `available` is always true and `conflicts` is always empty. No filter can relax that.
+`GET /api/dishes` returns a ranked list of dishes in the same shape, plus a `reason`. It holds only dishes this user can order now: from open restaurants in the profile city, without anything that clashes with the profile. So `available` is always true and `conflicts` is always empty. No filter can relax that.
 
 | Query | Keeps dishes |
 |---|---|
@@ -105,7 +105,14 @@ Changing `city` empties the cart and closes any open group, because those dishes
 | `min_restaurant_rating` | from restaurants with at least that rating |
 | `max_eta` | that arrive within that many minutes |
 | `exclude_allergens` | without that allergen. Repeat it for more. An unknown one is refused (422 `bad_allergens`) |
+| `sort_by` | in this order: `best` (the default), `rating`, `price` or `eta` |
 | `limit` | the first 1 to 100. The default is 20 |
+
+- Safety rules and filters come first and are never traded for a better rating.
+- `best` then goes by match with the words, price within the profile budget, dish rating in steps of 0.5, lower price, faster ETA, restaurant rating and id. The other orders put their own value right after the match and the budget.
+- Each restaurant gives one version of a dish, so Regular, Large and Special of one dish never appear together.
+- When nothing matches and `q` holds diet words (jain, veg, vegetarian, eggless), the search runs again without them. They still count as filters, so they can only narrow the result.
+- `reason` is a short true sentence worked out by the server, such as `"Highest rated, 4.8"`, `"Cheapest, ₹184"`, `"Fastest, 27 min"` or `"Rated 4.6, ₹204"`. There are no reviews in the data, so it never mentions them.
 
 Without a saved diet the answer is 422 `diet_missing`.
 
@@ -135,7 +142,7 @@ Every cart call returns the whole cart.
 - POST adds to the quantity already there.
 - One cart holds one restaurant. Adding from another returns 409 `different_restaurant`, unless `replace` is true, which clears the cart first.
 - Refuse dishes that clash with the profile (422 `conflict`), closed restaurants (409 `restaurant_closed`), restaurants outside the user's city (409 `outside_city`), unknown dishes (404 `dish_not_found`) and quantities outside 1 to 50 (422 `bad_quantity`).
-- `budget` is the profile's default until the user names another one in chat, or `null` for no budget. Changing it raises `version`, because the preview has a budget check.
+- `budget` is the profile's default until the user names a price limit in chat, or `null` for no budget. Only the user's own words raise or remove it. Changing it raises `version`, because the preview has a budget check.
 - Removing a dish that isn't there changes nothing, `version` included.
 
 ## Orders
@@ -204,14 +211,22 @@ data: {}
 | `text_delta` | `{text}` | Plain text, not Markdown |
 | `tool_start` | `{id, name, input}` | |
 | `tool_end` | `{id, summary, output, duration_ms, ok}` | `summary` is one plain sentence |
-| `dishes` | `{dishes}` | Same dish shape as the menu |
+| `dishes` | `{dishes, replaces}` | Up to 5 options with a `reason`, in the shape of `GET /api/dishes`. `replaces` is `{dish_id, name}` when they would take the place of a dish in the cart, or else `null`. The cart hasn't changed |
+| `save_allergens` | `{allergens}` | Allergies told only to Genie. The app offers one button that saves them with `PUT /api/profile`. Nothing is saved without that tap |
 | `clarify` | `{question, options}` | A tapped option comes back as an ordinary message |
 | `cart` | `{cart}` | After every change the agent makes |
 | `preview` | see below | |
 | `preview_closed` | `{confirmation_id}` | The user turned the preview down, in whatever words |
 | `order` | `{order, placed}` | `placed` is true only when this message created the order |
-| `error` | `{code, message}` | |
+| `error` | `{code, message, turn_id}` | `turn_id` finds this reply in the server's log and in `genie_turns`. The app doesn't show it |
 | `done` | `{}` | Always last. If it is missing, the app treats the connection as dropped. For users without an email, it holds `usage`: the requests, tokens, tool calls and time of this reply |
+
+### Options
+
+- **Add** calls `POST /api/cart/items` without Genie. While the cart has dishes, the app offers "Go to checkout" and "Order here", which sends `preview my order`.
+- **Swap**, shown when `replaces` is set, adds the new dish first and removes the old one only if that worked. If the restaurant differs and the old dish is the whole cart, it adds with `replace: true`.
+- The user can also type "the second one", "the cheapest" or a name. Showing options or asking what the user is in the mood for closes a waiting preview, so a plain yes can't order the older cart.
+- A price limit in the user's words, such as "under 150" or "300 ke andar", is kept with the conversation and applied to every search and preview. When nothing fits, `dishes` holds the closest option above it.
 
 ### Preview and confirmation
 

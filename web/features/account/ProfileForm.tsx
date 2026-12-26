@@ -76,7 +76,7 @@ export function ProfileForm({ saved, isWelcome, next: nextPage }: { saved: Profi
   };
 
   return (
-    <form method="post" noValidate onSubmit={submit} onChange={edited} className="mt-8">
+    <form method="post" noValidate onSubmit={submit} onChange={edited} className="mt-6 grid gap-4">
       <Section title="Delivery">
         <div className="grid items-start gap-5 sm:grid-cols-2">
           <TextField label="Name" name="name" autoComplete="name" maxLength={60} required defaultValue={saved.name} error={errors.name} />
@@ -95,12 +95,12 @@ export function ProfileForm({ saved, isWelcome, next: nextPage }: { saved: Profi
         <TextField label="Usual budget per order, in rupees (optional)" name="default_budget" inputMode="numeric" autoComplete="off" className="tabular sm:max-w-xs"
           defaultValue={saved.default_budget ?? ""} error={errors.default_budget} hint="Twiggy warns you when an order goes over it." />
       </Section>
-      {problem && <div className="mb-5"><ErrorNote message={problem} /></div>}
-      <div className="flex flex-wrap items-center gap-4 border-t-2 border-aubergine pt-5">
+      {problem && <ErrorNote message={problem} />}
+      <div className="mt-2 flex flex-wrap items-center gap-4">
         <Button type="submit" look="main" disabled={state === "saving"} className="px-6 text-lg">
           {state === "saving" ? "Saving" : isWelcome ? "Save and start ordering" : "Save profile"}
         </Button>
-        {state === "saved" && <p className="flex items-center gap-1.5 font-semibold text-leaf-ink"><Icon name="check" />Saved</p>}
+        {state === "saved" && <p className="flex items-center gap-1.5 font-semibold text-veg"><Icon name="check" />Saved</p>}
       </div>
     </form>
   );
@@ -108,9 +108,9 @@ export function ProfileForm({ saved, isWelcome, next: nextPage }: { saved: Profi
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="grid gap-x-8 gap-y-5 border-t border-rule py-7 md:grid-cols-[8rem_1fr]">
+    <section className="rounded-card border border-rule bg-card p-4 sm:p-6">
       <h2 className="text-xl">{title}</h2>
-      <div className="grid min-w-0 gap-6">{children}</div>
+      <div className="mt-5 grid min-w-0 gap-6">{children}</div>
     </section>
   );
 }

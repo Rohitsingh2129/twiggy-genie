@@ -22,7 +22,7 @@ export function Dialog({ isOpen, title, onClose, children }: DialogProps) {
 
   return (
     <dialog ref={ref} aria-labelledby={titleId} onClose={onClose}
-      className="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-sm bg-ticket p-6 text-aubergine shadow-xl backdrop:bg-aubergine/50">
+      className="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-card bg-card p-6 text-ink shadow-xl backdrop:bg-scrim">
       <h2 id={titleId} className="mb-3 text-xl">{title}</h2>
       {isOpen && children}
     </dialog>

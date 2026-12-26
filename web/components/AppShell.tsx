@@ -13,13 +13,16 @@ import { AppHeader } from "./AppHeader";
 import { BottomBar } from "./BottomBar";
 import { CartBar } from "./CartBar";
 import { ProfileProblem } from "./ProfileProblem";
+import { SiteFooter } from "./SiteFooter";
 
 /** Header, page, and one column on the right on desktop: Genie if the user
  *  opened it, otherwise the cart if it has dishes. On small screens the bars at
  *  the bottom lead to both, and Genie covers the screen as a sheet. */
 export function AppShell({ badge, groupControls, children }: { badge: ReactNode; groupControls: ReactNode; children: ReactNode }) {
   const isWide = useIsWide();
-  const isCheckout = usePathname() === "/checkout";
+  const pathname = usePathname();
+  const isCheckout = pathname === "/checkout";
+  const isChat = pathname === "/chat";
   const { isOpen } = useGeniePanel();
   const { cart } = useCart();
   const main = useRef<HTMLElement>(null);
@@ -30,15 +33,22 @@ export function AppShell({ badge, groupControls, children }: { badge: ReactNode;
   return (
     <>
       <div inert={isSheetOpen} className="flex h-dvh flex-col">
-        <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-ticket focus:p-3">Skip to content</a>
+        <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-card focus:p-3 focus:text-link">Skip to content</a>
         <AppHeader badge={badge} />
         <ProfileProblem />
         <div className="flex min-h-0 flex-1">
-          <main ref={main} id="main" tabIndex={-1} className="@container relative min-w-0 flex-1 overflow-y-auto outline-none">{children}</main>
+          <main ref={main} id="main" tabIndex={-1} className="@container relative min-w-0 flex-1 overflow-y-auto outline-none">
+            {isChat ? children : (
+              <>
+                <div className="min-h-full">{children}</div>
+                <SiteFooter />
+              </>
+            )}
+          </main>
           {isOpen && isWide && <GeniePanel look="panel" />}
           {showsTicket && <TicketPanel groupControls={groupControls} />}
         </div>
-        {!isCheckout && <CartBar className="lg:hidden" />}
+        {!isCheckout && !isChat && <CartBar className="lg:hidden" />}
         <BottomBar />
       </div>
       {isSheetOpen && <GeniePanel look="sheet" />}

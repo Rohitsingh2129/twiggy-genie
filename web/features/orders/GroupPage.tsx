@@ -3,6 +3,7 @@
 import { useRef, type ReactNode } from "react";
 import { ButtonLink } from "@/components/ui/Button";
 import { EmptyState, ErrorNote, Skeleton } from "@/components/ui/States";
+import { PublicHeader } from "@/features/account/PublicHeader";
 import { api } from "@/lib/api";
 import type { GroupOrder } from "@/lib/types";
 import { GroupJoinForm } from "./GroupJoinForm";
@@ -21,9 +22,7 @@ export function GroupPage({ code, badge }: { code: string; badge: ReactNode }) {
 
   return (
     <>
-      <header className="flex min-h-14 items-center justify-between border-b border-rule px-4 lg:px-8">
-        <span className="type-wide text-2xl font-extrabold">Twiggy</span>{badge}
-      </header>
+      <PublicHeader badge={badge} />
       <main className="mx-auto max-w-5xl px-4 py-6 lg:px-8">
         <h1 ref={heading} tabIndex={-1} className="text-3xl outline-none wrap-any">{titleFor(group)}</h1>
         {group && <p className="mt-2 text-lg wrap-any">From {group.restaurant_name}</p>}

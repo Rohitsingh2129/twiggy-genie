@@ -9,7 +9,7 @@ import { WaitingButton } from "@/features/preview/WaitingButton";
 function Panel({ title, children }: { title: string; children: ReactNode }) {
   return (
     <TicketPaper className="text-lg leading-6">
-      <h2 tabIndex={-1} className="border-b-2 border-aubergine pb-2 text-2xl outline-none">{title}</h2>
+      <h2 tabIndex={-1} className="border-b border-edge pb-2 text-2xl outline-none">{title}</h2>
       <div className="mt-4 grid gap-4">{children}</div>
     </TicketPaper>
   );
@@ -37,7 +37,7 @@ interface FailurePanelProps {
 }
 
 export function FailurePanel({ failure: { code, message }, isWaiting, onRetry, onChangeDishes }: FailurePanelProps) {
-  const reason = <p className="border-l-4 border-rani bg-rani-wash p-3 wrap-any">{message}</p>;
+  const reason = <p className="border-l-4 border-chilli bg-danger-wash p-3 wrap-any">{message}</p>;
   const retry = <WaitingButton isWaiting={isWaiting} onPress={onRetry}>Try again</WaitingButton>;
 
   switch (code) {

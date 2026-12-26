@@ -3,13 +3,18 @@
 import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import { isOn } from "@/lib/features";
+import { useCart } from "@/state/cart";
 import { useChat } from "@/state/chat";
-import type { Message, Part } from "@/state/chat-reducer";
+import type { Part } from "@/state/chat-reducer";
 import { useNotices } from "@/state/notices";
+import { CartActions } from "./CartActions";
 import { ChatMessage } from "./ChatMessage";
 import { Composer } from "./Composer";
 import { EmptyChat } from "./EmptyChat";
+import { hasJustPlaced } from "./has-just-placed";
+import { ASK_FOR_PREVIEW } from "./ReplyPart";
 import { useFollowLatest } from "./use-follow-latest";
+import { useIsVoid } from "./use-is-void";
 import { useSpeechOutput } from "./use-speech-output";
 import { ReadAloudToggle } from "./VoiceControls";
 
@@ -17,14 +22,15 @@ interface ChatPanelProps {
   look: "page" | "panel";
   /** True while something outside the chat is the yellow action on the screen. */
   hasMainAction: boolean;
+  showsCart?: boolean;
   starters?: ReactNode;
-  children?: ReactNode;
 }
 
 /** The whole chat: messages that scroll, and the composer below them. It adapts
  *  to its own width, because the panel is narrow on a wide screen. */
-export function ChatPanel({ look, hasMainAction, starters, children }: ChatPanelProps) {
-  const { messages, preview, isStreaming, send, stop, retry, startOver } = useChat();
+export function ChatPanel({ look, hasMainAction, showsCart = true, starters }: ChatPanelProps) {
+  const { messages, preview, previewProblem, isStreaming, send, stop, retry, startOver } = useChat();
+  const { cart } = useCart();
   const { announce } = useNotices();
   const speech = useSpeechOutput(messages, isStreaming);
   const isEmpty = messages.length === 0;
@@ -35,6 +41,11 @@ export function ChatPanel({ look, hasMainAction, starters, children }: ChatPanel
 
   // Order updates can arrive at any time and don't answer anything.
   const latest = messages.findLast((message) => message.from !== "update");
+
+  const isVoid = useIsVoid(preview);
+  const cartToOrder = showsCart && cart?.items.length ? cart : null;
+  // The slip has the yellow button, except when it points to a newer preview at checkout.
+  const isTaken = hasMainAction || (preview !== null && previewProblem !== "replaced") || hasJustPlaced(messages);
 
   /** After buttons that disappear once pressed, so keyboard users keep their place. */
   const focusMessages = () => area.current?.focus({ preventScroll: true });
@@ -49,9 +60,8 @@ export function ChatPanel({ look, hasMainAction, starters, children }: ChatPanel
       <div className="relative min-h-0 flex-1">
         <div ref={area} onScroll={onScroll} tabIndex={0} role="region" aria-label="Conversation" className="relative h-full overflow-y-auto focus-visible:-outline-offset-4">
           <div className="mx-auto max-w-3xl px-4 py-6 @3xl:px-8">
-            {isEmpty ? <EmptyChat isPanel={isPanel} starters={starters} onSend={sendFromButton} /> : (
+            {isEmpty ? <EmptyChat starters={starters} onSend={sendFromButton} /> : (
               <>
-                {!isPanel && <h1 className="sr-only">Chat with Genie</h1>}
                 <ol className="grid grid-cols-[minmax(0,1fr)] gap-4">
                   {messages.map((message) => (
                     <ChatMessage key={message.id} message={message} isLatestReply={message === latest}
@@ -63,19 +73,16 @@ export function ChatPanel({ look, hasMainAction, starters, children }: ChatPanel
             )}
           </div>
         </div>
-        {isAway && (
-          <Button onClick={jumpFromButton} className="absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap shadow-md">Jump to latest</Button>
-        )}
       </div>
-      {children}
-      <Composer isStreaming={isStreaming} hasMainAction={hasMainAction || preview !== null || hasJustPlaced(messages)} focusesOnOpen={isPanel} onSend={send} onStop={stopReply}
-        tools={isOn("voice") && speech.isSupported && <ReadAloudToggle isOn={speech.isOn} onToggle={speech.toggle} />} />
+      <div className="shrink-0 border-t border-rule bg-card">
+        {isAway && <div className="flex justify-center"><Button look="quiet" onClick={jumpFromButton} className="-mb-3">Jump to latest</Button></div>}
+        {cartToOrder && (
+          <CartActions cart={cartToOrder} canOrderHere={preview === null || isVoid} isWaiting={isStreaming || previewProblem === "checking"}
+            hasMainAction={isTaken} onOrderHere={() => sendFromButton(ASK_FOR_PREVIEW)} />
+        )}
+        <Composer isStreaming={isStreaming} hasMainAction={isTaken || cartToOrder !== null} focusesOnOpen={isPanel} onSend={send} onStop={stopReply}
+          tools={isOn("voice") && speech.isSupported && <ReadAloudToggle isOn={speech.isOn} onToggle={speech.toggle} />} />
+      </div>
     </div>
   );
-}
-
-/** An order was placed and nothing was asked since, so "Track order" comes first. */
-function hasJustPlaced(messages: Message[]): boolean {
-  const sinceQuestion = messages.slice(messages.findLastIndex((message) => message.from === "user") + 1);
-  return sinceQuestion.some((message) => message.parts.some((part) => part.kind === "order" && part.placed));
 }

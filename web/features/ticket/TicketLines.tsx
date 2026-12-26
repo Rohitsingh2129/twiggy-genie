@@ -31,7 +31,7 @@ export function TicketLines({ items }: { items: CartItem[] }) {
       {groupByPerson(items).map((group) => (
         <motion.section key={group.id} exit={{ opacity: 1 }} aria-label={isShared ? `Dishes for ${group.name}` : "Dishes"}>
           {isShared && (
-            <p className="flex justify-between gap-3 border-b border-aubergine pt-4 pb-1 text-lg font-bold">
+            <p className="flex justify-between gap-3 border-b border-edge pt-4 pb-1 text-lg font-bold">
               <span className="min-w-0 wrap-any">{group.name}</span>
               <span>{rupees(group.items.reduce((sum, item) => sum + item.line_total, 0))}</span>
             </p>

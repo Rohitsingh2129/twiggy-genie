@@ -16,12 +16,12 @@ export function BudgetMeter({ subtotal, budget }: { subtotal: number; budget: nu
   return (
     <div className="mt-3">
       <div role="meter" aria-label="Budget used" aria-valuemin={0} aria-valuemax={full} aria-valuenow={subtotal} aria-valuetext={words}
-        className="relative h-2.5 overflow-hidden bg-steel-deep">
-        <motion.span className="absolute inset-0 origin-left bg-turmeric-deep" initial={false} animate={{ scaleX: isOver ? 1 : 0 }} />
-        <motion.span className="absolute inset-0 origin-left bg-leaf" initial={false} animate={{ scaleX: Math.min(subtotal, budget) / full }} />
-        {isOver && <span className="absolute inset-y-0 w-0.5 bg-aubergine" style={{ left: `${(budget / full) * 100}%` }} />}
+        className="relative h-2.5 overflow-hidden rounded-full bg-well">
+        <motion.span className="absolute inset-0 origin-left bg-mango-deep" initial={false} animate={{ scaleX: isOver ? 1 : 0 }} />
+        <motion.span className="absolute inset-0 origin-left bg-veg" initial={false} animate={{ scaleX: Math.min(subtotal, budget) / full }} />
+        {isOver && <span className="absolute inset-y-0 w-0.5 bg-ink" style={{ left: `${(budget / full) * 100}%` }} />}
       </div>
-      <p aria-hidden="true" className={`mt-1.5 flex items-center gap-1.5 ${isOver ? "font-semibold text-turmeric-ink" : "text-aubergine-soft"}`}>
+      <p aria-hidden="true" className={`mt-1.5 flex items-center gap-1.5 ${isOver ? "font-semibold text-warn" : "text-soft"}`}>
         {isOver && <Icon name="alert" className="size-4" />}{words}
       </p>
     </div>

@@ -15,7 +15,7 @@ interface JumpBarProps {
 export function JumpBar({ total, isUpdating, onPress }: JumpBarProps) {
   return (
     <button type="button" onClick={onPress}
-      className="sticky bottom-0 z-10 -mx-4 flex min-h-14 items-center justify-between gap-3 bg-aubergine px-4 text-left text-white focus-visible:-outline-offset-4 focus-visible:outline-white @4xl:hidden">
+      className="sticky bottom-0 z-10 -mx-4 flex min-h-14 items-center justify-between gap-3 bg-brand px-4 text-left text-on-brand focus-visible:-outline-offset-4 focus-visible:outline-mango @4xl:hidden">
       <span className="font-bold tabular">{isUpdating ? "Updating the total" : total === null ? "Not ready to place" : `Total ${rupees(total)}`}</span>
       <span className="flex items-center gap-1 font-semibold whitespace-nowrap">{total === null && !isUpdating ? "See why" : "Check and place"}<Icon name="chevron" className="size-4 rotate-90" /></span>
     </button>

@@ -11,9 +11,16 @@ import { Stamp } from "./Stamp";
 
 const TEAR_AFTER_MS = 1300;
 
+interface PlacedSlipProps {
+  order: Order;
+  isFresh?: boolean;
+  /** False once the chat has moved on to something else. */
+  isMain?: boolean;
+}
+
 /** The slip is stamped, then the kitchen's half is torn off. Only a `isFresh`
  *  slip moves, so an old one in the chat doesn't tear again. */
-export function PlacedSlip({ order, isFresh = true }: { order: Order; isFresh?: boolean }) {
+export function PlacedSlip({ order, isFresh = true, isMain = true }: PlacedSlipProps) {
   const isStill = useReducedMotion();
   const [isTorn, setTorn] = useState(!isFresh);
 
@@ -29,15 +36,16 @@ export function PlacedSlip({ order, isFresh = true }: { order: Order; isFresh?: 
         <TicketPaper>
           <div className="flex justify-center py-4"><Stamp word="Placed" size="text-6xl" /></div>
           <h2 tabIndex={-1} className="mt-2 text-2xl outline-none wrap-any">{order.restaurant_name} has your order</h2>
-          <p className="mt-1 text-lg leading-snug">{rupees(order.total)}, arriving in about {order.eta_minutes} minutes.</p>
-          <ButtonLink look="main" href={`/orders/${encodeURIComponent(order.id)}`} className="mt-4 w-full text-lg">Track order {order.id}</ButtonLink>
+          <div className="mt-3 border-t border-edge"><PrintedItems items={order.items} /></div>
+          <p className="mt-3 text-lg leading-snug">{rupees(order.total)}, arriving in about {order.eta_minutes} minutes.</p>
+          <ButtonLink look={isMain ? "main" : "plain"} href={`/orders/${encodeURIComponent(order.id)}`} className="mt-4 w-full text-lg">Track order {order.id}</ButtonLink>
         </TicketPaper>
       </div>
       <AnimatePresence>
         {!isTorn && !isStill && (
-          <motion.div aria-hidden="true" className="-mt-2 origin-top-left drop-shadow-[0_2px_3px_rgb(43_18_48/0.18)]"
+          <motion.div aria-hidden="true" className="-mt-2 origin-top-left drop-shadow-[0_2px_3px_var(--shadow)]"
             exit={{ y: 180, rotate: 7, opacity: 0 }} transition={{ duration: 0.38, ease: [0.5, 0, 0.9, 0.6] }}>
-            <div className="type-ticket ticket-torn bg-ticket px-5 pt-5 pb-8"><PrintedItems items={order.items} /></div>
+            <div className="type-ticket ticket-torn bg-card px-5 pt-5 pb-8"><PrintedItems items={order.items} /></div>
           </motion.div>
         )}
       </AnimatePresence>

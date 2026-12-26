@@ -11,8 +11,8 @@ export function DietChoice({ chosen, error }: { chosen: Diet | null; error?: str
       <div className="flex flex-wrap gap-2">
         {DIETS.map((diet) => <ChoiceChip key={diet} type="radio" name="diet" value={diet} required label={DIET_LABEL[diet]} defaultChecked={diet === chosen} />)}
       </div>
-      {error && <p id="diet-error" className="mt-2 text-rani-ink">{error}</p>}
-      <p id="diet-note" className="mt-2 text-aubergine-soft">Jain means dishes the restaurant marks as Jain friendly. Non-vegetarian means everything.</p>
+      {error && <p id="diet-error" className="mt-2 text-danger">{error}</p>}
+      <p id="diet-note" className="mt-2 text-soft">Jain means dishes the restaurant marks as Jain friendly. Non-vegetarian means everything.</p>
     </fieldset>
   );
 }
@@ -26,7 +26,7 @@ export function AllergenChoice({ chosen }: { chosen: Allergen[] }) {
           <ChoiceChip key={allergen} type="checkbox" name="allergens" value={allergen} label={ALLERGEN_LABEL[allergen]} defaultChecked={chosen.includes(allergen)} />
         ))}
       </div>
-      <div id="allergen-note" className="mt-4 max-w-[60ch] border-l-4 border-turmeric bg-turmeric-wash px-4 py-3">
+      <div id="allergen-note" className="mt-4 max-w-[60ch] border-l-4 border-mango bg-warn-wash px-4 py-3">
         <p>Twiggy refuses any dish that lists something you tick here.</p>
         <p className="mt-1">The lists come from restaurants, and Twiggy can&apos;t check their kitchens. If your allergy is severe, ask the restaurant before you eat.</p>
       </div>

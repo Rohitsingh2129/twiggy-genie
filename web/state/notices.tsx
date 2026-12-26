@@ -42,7 +42,7 @@ export function NoticeProvider({ children }: { children: ReactNode }) {
             <motion.p
               initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}
               transition={{ duration: 0.2 }}
-              className="max-w-md rounded-sm bg-aubergine px-4 py-2.5 text-white shadow-lg wrap-any"
+              className="max-w-md rounded-sm bg-brand px-4 py-2.5 text-on-brand shadow-lg wrap-any"
             >
               {shown}
             </motion.p>

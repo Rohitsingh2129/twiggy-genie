@@ -8,9 +8,9 @@ import { useProfile } from "@/state/profile";
 import { Icon } from "./ui/Icon";
 
 const SCENARIOS = [
-  { label: "Clarifying question", message: "Something nice for dinner" },
+  { label: "Clarifying question", message: "Something nice" },
   { label: "Allergen refusal (save a peanut allergy first)", message: "I want peanut chikki" },
-  { label: "Order above ₹2,000", message: "Order 20 of your best dish for the office" },
+  { label: "Order above ₹2,000", message: "Order 30 of your best dish for the office" },
   { label: "Preview that expires in 8 seconds", message: "Show a quick preview" },
   { label: "Dropped connection", message: "Show me a network error" },
 ];
@@ -19,11 +19,11 @@ function DemoMenu({ menu, children }: { menu: RefObject<HTMLDetailsElement | nul
   return (
     <details ref={menu} className="group/demo relative" onKeyDown={(event) => { if (event.key === "Escape") event.currentTarget.open = false; }}>
       <summary className="flex min-h-11 cursor-pointer list-none items-center [&::-webkit-details-marker]:hidden">
-        <span className="flex items-center gap-1 whitespace-nowrap rounded-sm bg-aubergine py-1 pr-1 pl-2 text-[0.9375rem] font-semibold leading-none text-white">
+        <span className="flex items-center gap-1 whitespace-nowrap rounded-sm bg-on-brand py-1 pr-1 pl-2 text-[0.9375rem] font-semibold leading-none text-on-mango">
           Demo<span className="max-sm:sr-only"> data</span><Icon name="chevron" className="size-4 rotate-90 group-open/demo:-rotate-90" />
         </span>
       </summary>
-      <div className="absolute right-0 z-40 w-[min(20rem,calc(100vw-2rem))] rounded-sm bg-ticket p-4 shadow-xl max-sm:fixed max-sm:inset-x-4 max-sm:w-auto">{children}</div>
+      <div className="absolute right-0 z-40 w-[min(20rem,calc(100vw-2rem))] rounded-card border border-rule bg-card p-4 text-ink [--focus:var(--ink)] [--link:var(--on-tint)] shadow-lift max-sm:fixed max-sm:inset-x-4 max-sm:w-auto">{children}</div>
     </details>
   );
 }
@@ -61,7 +61,7 @@ export function DemoBadge({ closed }: { closed: Record<string, string> }) {
       <ul>
         {scenarios.map(({ label, message }) => (
           <li key={label} className="border-t border-rule">
-            <button type="button" disabled={isStreaming} onClick={() => tryIt(message)} className="min-h-11 w-full py-2 text-left leading-snug underline decoration-edge underline-offset-4 hover:decoration-aubergine disabled:opacity-55">{label}</button>
+            <button type="button" disabled={isStreaming} onClick={() => tryIt(message)} className="min-h-11 w-full py-2 text-left leading-snug underline decoration-edge underline-offset-4 hover:decoration-link disabled:opacity-55">{label}</button>
           </li>
         ))}
       </ul>

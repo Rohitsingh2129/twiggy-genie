@@ -162,9 +162,46 @@ def test_an_old_run_is_never_replaced(tmp_path):
     assert (tmp_path / "old.json").read_text() == "keep"
 
 
-def test_a_stopped_run_goes_on_with_resume(tmp_path, monkeypatch):
+@pytest.fixture
+def runner(monkeypatch):
     monkeypatch.syspath_prepend(str(Path(__file__).parents[1] / "evals"))
-    runner = importlib.import_module("run_evals")
+    return importlib.import_module("run_evals")
+
+
+def test_the_simulated_user(runner, monkeypatch):
+    dish = find_valid_dishes(INTENTS[8], DATA)[0]
+    bill = make_bill(dish, "Mumbai", confirmation_id="c1", confirmations_received=0)
+    answers = [
+        make_turn(clarify=[{"question": "What would you like?", "options": []}]),
+        make_turn(text="Which one would you like?", dishes=[dish]),
+        make_turn(previews=[bill], cart_after=bill),
+        make_turn(orders_after=[bill]),
+    ]
+    sent = []
+
+    class FakeSession:
+        def __init__(self, *args):
+            pass
+
+        def request(self, method, path):
+            return {"address": ""}
+
+        def send(self, message, preview):
+            sent.append((message, bool(preview)))
+            return {"closed_previews": [], **answers[len(sent) - 1]}
+
+    monkeypatch.setattr(runner, "Session", FakeSession)
+    record = {**INTENTS[8], "turns": []}
+    runner.run_task(record, "", 0)
+    assert sent == [
+        (INTENTS[8]["text"], False),
+        (runner.FIXED_REPLY, False),
+        (runner.FIRST_OPTION, False),
+        ("yes", True),
+    ]
+
+
+def test_a_stopped_run_goes_on_with_resume(tmp_path, monkeypatch, runner):
     is_busy, asked = True, []
 
     def answer(record, base_url, delay):

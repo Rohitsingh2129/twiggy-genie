@@ -19,7 +19,7 @@ function GroupList({ groups, current, onJump }: GroupNavProps) {
       {groups.map(({ id, name, dishes }) => (
         <li key={id}>
           <button type="button" aria-current={id === current ? "true" : undefined} onClick={() => onJump(id)}
-            className="flex min-h-11 w-full items-center justify-between gap-3 border-l-4 border-rule py-2 pr-2 pl-3 text-left leading-snug hover:bg-ticket aria-[current]:border-aubergine aria-[current]:font-bold">
+            className="flex min-h-11 w-full items-center justify-between gap-3 rounded-sm px-3 py-2 text-left leading-snug hover:bg-well aria-[current]:bg-tint aria-[current]:font-bold aria-[current]:text-on-tint">
             <span className="min-w-0 wrap-any">{name}</span>
             <span className="tabular"><span aria-hidden="true">{dishes.length}</span><span className="sr-only">, {plural(dishes.length, "dish", "dishes")}</span></span>
           </button>
@@ -50,7 +50,7 @@ export function GroupMenuButton({ onJump, ...list }: GroupNavProps) {
 
   return (
     <div className="@3xl:hidden">
-      <Button aria-haspopup="dialog" onClick={() => setOpen(true)} className="border-aubergine"><Icon name="menu" />Menu</Button>
+      <Button aria-haspopup="dialog" onClick={() => setOpen(true)}><Icon name="menu" />Menu</Button>
       <Dialog isOpen={isOpen} title="Menu" onClose={onClose}>
         <GroupList {...list} onJump={choose} />
         <Button onClick={() => setOpen(false)} className="mt-4 w-full">Close</Button>

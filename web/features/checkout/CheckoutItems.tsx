@@ -40,11 +40,11 @@ export function CheckoutItems({ heading, cart, items, hasPrices, isUpdating, isL
   };
 
   return (
-    <section aria-labelledby="checkout-items" className="rounded-sm border border-rule bg-ticket px-4 pt-4 @2xl:px-6">
+    <section aria-labelledby="checkout-items" className="rounded-card border border-rule bg-card px-4 pt-4 @2xl:px-6">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
         <h2 ref={heading} id="checkout-items" tabIndex={-1} className="scroll-mt-6 text-xl outline-none wrap-any">{cart.restaurant_name ?? "Your dishes"}</h2>
         {cart.restaurant_id && !isLocked && (
-          <Link href={`/restaurants/${encodeURIComponent(cart.restaurant_id)}`} className="inline-flex min-h-11 items-center underline decoration-edge underline-offset-4 hover:decoration-aubergine">Add more dishes</Link>
+          <Link href={`/restaurants/${encodeURIComponent(cart.restaurant_id)}`} className="inline-flex min-h-11 items-center underline decoration-edge underline-offset-4 hover:decoration-link">Add more dishes</Link>
         )}
       </div>
       <ul ref={list} className="mt-2">
@@ -56,7 +56,7 @@ export function CheckoutItems({ heading, cart, items, hasPrices, isUpdating, isL
               <h3 className="min-w-0 text-[1.0625rem] leading-snug font-semibold wrap-any">{item.name}</h3>
               <span className="text-[1.0625rem] leading-snug font-bold tabular">
                 {hasPrices ? rupees(item.line_total)
-                  : isUpdating && <span aria-hidden="true" className="inline-block h-4 w-14 animate-[shimmer_1.4s_ease-in-out_infinite] rounded-sm bg-steel-deep" />}
+                  : isUpdating && <span aria-hidden="true" className="inline-block h-4 w-14 animate-[shimmer_1.4s_ease-in-out_infinite] rounded-sm bg-well" />}
               </span>
               <p className="col-start-2 col-end-4 mt-1 flex flex-wrap gap-x-3">
                 <VegMark type={item.veg_type} />
@@ -67,7 +67,7 @@ export function CheckoutItems({ heading, cart, items, hasPrices, isUpdating, isL
                   onChange={(quantity) => change(item, () => setQuantity(item, quantity))} />
                 <button type="button" data-remove aria-label={`Remove ${spokenName}`} aria-disabled={isLocked}
                   onClick={() => { removedAt.current = i; change(item, () => remove(item)); }}
-                  className="-mr-2 min-h-11 px-2 underline decoration-edge underline-offset-4 hover:decoration-aubergine aria-disabled:cursor-not-allowed aria-disabled:text-edge">Remove</button>
+                  className="-mr-2 min-h-11 px-2 underline decoration-edge underline-offset-4 hover:decoration-link aria-disabled:cursor-not-allowed aria-disabled:text-edge">Remove</button>
               </div>
             </li>
           );

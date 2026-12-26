@@ -42,7 +42,7 @@ function SecondConfirmation({ preview, isWaiting, onPlace }: Omit<ConfirmButtons
   }, [isWaiting]);
 
   return (
-    <div className="grid gap-3 border-l-4 border-turmeric bg-turmeric-wash p-3">
+    <div className="grid gap-3 border-l-4 border-mango bg-warn-wash p-3">
       <h3 ref={question} tabIndex={-1} className="text-xl outline-none">{askAgain(preview)}</h3>
       <WaitingButton look="main" isWaiting={isWaiting || !isReady} onPress={onPlace}>
         Yes, place the {rupees(preview.total)} order

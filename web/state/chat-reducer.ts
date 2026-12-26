@@ -1,10 +1,11 @@
-import type { ChatEvent, Dish, Order, Preview, PreviewProblem } from "@/lib/types";
+import type { Allergen, ChatEvent, Dish, Order, Preview, PreviewProblem, Replaced } from "@/lib/types";
 
 /** One piece of a reply. A reply is a list of these, in the order they arrived. */
 export type Part =
   | { kind: "text"; text: string }
   | { kind: "tool"; id: string; name: string; input: unknown; status: "running" | "ok" | "failed" | "stopped"; summary: string; output: unknown; duration_ms: number | null }
-  | { kind: "dishes"; dishes: Dish[] }
+  | { kind: "dishes"; dishes: Dish[]; replaces: Replaced | null }
+  | { kind: "save_allergens"; allergens: Allergen[] }
   | { kind: "clarify"; question: string; options: string[] }
   | { kind: "preview"; preview: Preview }
   | { kind: "order"; order: Order; placed: boolean }
@@ -73,7 +74,9 @@ function applyEvent(state: ChatState, event: ChatEvent): ChatState {
           : part),
       }));
     case "dishes":
-      return addPart(state, { kind: "dishes", dishes: event.dishes });
+      return addPart(state, { kind: "dishes", dishes: event.dishes, replaces: event.replaces });
+    case "save_allergens":
+      return addPart(state, { kind: "save_allergens", allergens: event.allergens });
     case "clarify":
       return addPart(state, { kind: "clarify", question: event.question, options: event.options });
     case "preview": {

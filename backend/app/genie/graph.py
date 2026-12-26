@@ -7,34 +7,34 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.runtime import Runtime
 from langgraph.types import Command
 
+from app.genie.language import get_language
 from app.genie.memory import Memory, copy_memory, is_preview_waiting, keep_recent
 from app.genie.prompt import build_prompt
+from app.genie.reply import fix_language, fix_question
+from app.genie.rules import close_preview, describe_request, read_request, show_options
+from app.genie.state import Outcome, Turn, refuse
 from app.genie.tools import (
     MAX_TOOL_CALLS,
-    Outcome,
-    Turn,
-    close_preview,
+    PREVIEW,
     list_llm_tools,
     read_placed,
-    refuse,
-    remember_allergens,
     run_tool,
     says_enough,
     use_tool,
 )
+from app.genie.vague import QUESTIONS, is_vague, is_vague_question
 from app.genie.wording import (
     REASONS,
     TEXTS,
+    add_reason,
+    asks_for_preview,
     claims_an_order,
+    correct_saved_allergy,
     describe_preview,
-    find_allergens,
-    get_language,
     needs_an_answer,
     read_reply,
     remove_markdown,
 )
-
-NO_ANSWER = "Sorry, I couldn't finish that. Could you say it in other words?"
 
 
 class State(TypedDict, total=False):
@@ -94,7 +94,8 @@ async def explain_refusal(turn: Turn, memory: Memory, refusal: dict, language: s
 async def check_reply(state: State, runtime: Runtime[Turn]) -> Command[Literal["think", "__end__"]]:
     turn = runtime.context
     memory = copy_memory(state.get("memory"))
-    messages = [*keep_recent(state.get("messages") or []), HumanMessage(state["text"])]
+    before = keep_recent(state.get("messages") or [])
+    messages = [*before, HumanMessage(state["text"])]
     language = get_language(messages)
     reply = read_reply(state["text"])
     preview = memory["preview"]
@@ -113,9 +114,25 @@ async def check_reply(state: State, runtime: Runtime[Turn]) -> Command[Literal["
             turn.emit(event)
         answer = TEXTS[language]["closed"]
     else:
-        for event in remember_allergens(memory, find_allergens(state["text"])):
+        for event in read_request(turn, memory, state["text"]):
             turn.emit(event)
-        return Command(goto="think", update={"messages": messages, "memory": memory})
+        if asks_for_preview(state["text"]):
+            await use_tool(turn, memory, PREVIEW, {})
+        has_context = bool(memory["options"]) or is_waiting
+        if not turn.picked and is_vague(state["text"], has_context):
+            last = before[-1].text if before else ""
+            turn.is_still_vague = is_vague_question(last)
+            is_an_answer = last.rstrip().endswith("?")
+            if not is_an_answer:
+                for event in close_preview(memory):
+                    turn.emit(event)
+                turn.emit({"type": "clarify", **QUESTIONS[language]})
+                messages.append(AIMessage(QUESTIONS[language]["question"]))
+                return Command(goto=END, update={"messages": messages, "memory": memory})
+        if not turn.preview:
+            turn.refused.clear()
+            return Command(goto="think", update={"messages": messages, "memory": memory})
+        answer = describe_preview(turn.preview, language)
 
     if answer:
         turn.emit({"type": "text_delta", "text": answer})
@@ -124,46 +141,92 @@ async def check_reply(state: State, runtime: Runtime[Turn]) -> Command[Literal["
 
 
 async def think(state: State, runtime: Runtime[Turn]) -> Command[Literal["use_tools", "__end__"]]:
-    turn, memory = runtime.context, state["memory"]
-    is_waiting = is_preview_waiting(memory)
-    prompt = build_prompt(turn.profile, memory["allergens"], is_waiting)
-    is_limited = len(turn.record.tool_calls) >= MAX_TOOL_CALLS
-    tools = [] if is_limited else list_llm_tools(turn.tools, is_waiting)
+    turn, memory = runtime.context, copy_memory(state["memory"])
+    is_waiting, language = is_preview_waiting(memory), get_language(state["messages"])
+    notes = describe_request(turn, memory)
+    prompt = build_prompt(turn.profile, memory, notes, is_waiting, language)
+    is_limited = turn.steps >= MAX_TOOL_CALLS
+    tools = [] if is_limited else list_llm_tools(turn, is_waiting)
     answer = await turn.models.ask([SystemMessage(prompt), *state["messages"]], tools, turn.record)
     if answer.tool_calls and tools:
         return Command(goto="use_tools", update={"messages": [*state["messages"], answer]})
 
-    text = remove_markdown(answer.text) or NO_ANSWER
+    text = remove_markdown(answer.text) or TEXTS[language]["no_answer"]
     if claims_an_order(text) and not memory["has_ordered"] and not has_read_order(turn):
-        text = TEXTS[get_language(state["messages"])]["nothing_placed"]
+        text = TEXTS[language]["nothing_placed"]
+    text = fix_language(turn, memory, text, language)
+    if not set(memory["allergens"]) <= set(turn.profile.allergens):
+        text = correct_saved_allergy(text, language)
+    if turn.nothing_found:
+        text = add_reason(text, turn.nothing_found, language, has_only_searched(turn))
+    if turn.chosen and turn.has_added and turn.chosen["reason"] not in text:
+        text += TEXTS[language]["my_pick"].format(reason=turn.chosen["reason"])
     turn.emit({"type": "text_delta", "text": text})
-    if turn.found_dishes and not turn.has_changed_cart:
-        turn.emit({"type": "dishes", "dishes": turn.found_dishes})
-    return Command(goto=END, update={"messages": [*state["messages"], AIMessage(text)]})
+    for event in show_options(turn, memory):
+        turn.emit(event)
+    update = {"messages": [*state["messages"], AIMessage(text)], "memory": memory}
+    return Command(goto=END, update=update)
 
 
 def has_read_order(turn: Turn) -> bool:
     return any(it["ok"] and it["name"] == "track_order" for it in turn.record.tool_calls)
 
 
+def has_only_searched(turn: Turn) -> bool:
+    """Whether the turn found nothing at all, and nothing else happened in it."""
+    calls = turn.record.tool_calls
+    only_searches = all(it["ok"] and it["name"] == "search_restaurants" for it in calls)
+    return only_searches and not turn.found_dishes and not turn.refused
+
+
+def order_calls(calls: list[dict]) -> list[dict]:
+    """Additions before removals, so that a swap never loses the old dish."""
+
+    def is_removal(call: dict) -> bool:
+        return call["name"] == "update_cart_item" and call["args"].get("quantity") == 0
+
+    previews = [call for call in calls if call["name"] == PREVIEW]
+    others = [call for call in calls if call["name"] != PREVIEW]
+    return [*sorted(others, key=is_removal), *previews]
+
+
+def ask(turn: Turn, memory: Memory, values: dict, language: str) -> str:
+    """Asks the LLM's question. When it is about found dishes, the options are those dishes."""
+    question = str(values.get("question") or TEXTS[language]["no_answer"])
+    options = [str(option) for option in values.get("options") or []][:4]
+    question, options = fix_question(turn, memory, question, options, language)
+    events = [] if turn.refused else show_options(turn, memory)
+    if events:
+        turn.emit({"type": "text_delta", "text": question})
+        for event in events:
+            turn.emit(event)
+    else:
+        turn.emit({"type": "clarify", "question": question, "options": options})
+    return question
+
+
 async def use_tools(state: State, runtime: Runtime[Turn]) -> Command[Literal["think", "__end__"]]:
     turn, memory = runtime.context, copy_memory(state["memory"])
-    messages = list(state["messages"])
-    question = None
-    for call in messages[-1].tool_calls:
+    messages, language = list(state["messages"]), get_language(state["messages"])
+    question, contents = None, {}
+    calls = messages[-1].tool_calls
+    for call in order_calls(calls):
         if question:
             content = "Skipped, because the user was asked a question."
         elif call["name"] == "ask_user":
-            question = str(call["args"].get("question") or NO_ANSWER)
-            options = [str(option) for option in call["args"].get("options") or []][:4]
-            turn.emit({"type": "clarify", "question": question, "options": options})
+            question = ask(turn, memory, call["args"], language)
             content = "Asked. The answer is the user's next message."
         else:
             content = await use_tool(turn, memory, call["name"], call["args"])
-        messages.append(ToolMessage(content, tool_call_id=call["id"], name=call["name"]))
+        contents[call["id"]] = content
+    messages += [
+        ToolMessage(contents[call["id"]], tool_call_id=call["id"], name=call["name"])
+        for call in calls
+    ]
     answer = question
     if not question and says_enough(turn) and not needs_an_answer(state["text"]):
-        answer = describe_preview(turn.preview, get_language(messages))
+        reason = turn.chosen and turn.chosen["reason"]
+        answer = describe_preview(turn.preview, language, reason)
         turn.emit({"type": "text_delta", "text": answer})
     if answer:
         messages.append(AIMessage(answer))

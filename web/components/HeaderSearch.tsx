@@ -52,9 +52,9 @@ export function HeaderSearch({ className = "" }: { className?: string }) {
   return (
     <form role="search" onSubmit={submit} className={`relative ${className}`}>
       <label htmlFor="header-search" className="sr-only">Search dishes and restaurants</label>
-      <Icon name="search" className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-aubergine-soft" />
+      <Icon name="search" className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-soft" />
       <input id="header-search" type="search" enterKeyHint="search" maxLength={100} value={text} onChange={(event) => type(event.target.value)}
-        placeholder="Search dishes and restaurants" className="min-h-11 w-full rounded-sm border border-edge bg-ticket py-2 pr-3 pl-10 placeholder:text-aubergine-soft" />
+        placeholder="Search dishes and restaurants" className="min-h-11 w-full rounded-sm border border-edge bg-card py-2 pr-3 pl-10 text-ink placeholder:text-soft" />
     </form>
   );
 }

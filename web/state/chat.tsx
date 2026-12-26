@@ -35,7 +35,7 @@ function spokenPart(event: ChatEvent): string {
   switch (event.type) {
     case "text_delta": return event.text;
     case "clarify": return ` ${event.question} Options: ${event.options.join(", ")}.`;
-    case "dishes": return ` ${plural(event.dishes.length, "dish", "dishes")} listed.`;
+    case "dishes": return ` ${plural(event.dishes.length, "option")} listed.`;
     case "error": return ` ${event.message}`;
     default: return "";
   }

@@ -5,16 +5,16 @@ const NAMES: Record<SafetyCheck["name"], string> = {
   diet: "Diet", allergens: "Allergens", budget: "Budget", eta: "Delivery time", restaurant_open: "Restaurant open",
 };
 const RESULTS: Record<CheckStatus, { word: string; icon: IconName; colour: string }> = {
-  pass: { word: "Pass", icon: "check", colour: "text-leaf-ink" },
-  warn: { word: "Warning", icon: "alert", colour: "text-turmeric-ink" },
-  fail: { word: "Fail", icon: "close", colour: "text-rani-ink" },
+  pass: { word: "Pass", icon: "check", colour: "text-veg" },
+  warn: { word: "Warning", icon: "alert", colour: "text-warn" },
+  fail: { word: "Fail", icon: "close", colour: "text-danger" },
 };
 
 /** Prints the server's checks as they came. The app never works one out. */
 export function SafetyReceipt({ checks }: { checks: SafetyCheck[] }) {
   return (
     <section className="mt-5">
-      <h3 className="border-b-2 border-aubergine pb-1 text-lg">Safety checks</h3>
+      <h3 className="border-b border-edge pb-1 text-lg">Safety checks</h3>
       {checks.length === 0 && <p className="py-2">The server sent no checks for this order.</p>}
       <ul>
         {checks.map(({ name, status, detail }) => {

@@ -43,27 +43,30 @@ export function MenuBody({ dishes }: { dishes: Dish[] }) {
   };
 
   return (
-    <div className="mt-4 grid items-start gap-x-8 @3xl:grid-cols-[13rem_minmax(0,1fr)]">
+    <div className="mt-6 grid items-start gap-x-8 @3xl:grid-cols-[13rem_minmax(0,1fr)]">
       <div className="h-full @max-3xl:hidden">{groups.length > 0 && <GroupRail {...nav} />}</div>
       <div className="min-w-0 wrap-any">
-        <div className="z-10 flex items-center gap-2 bg-steel @max-3xl:sticky @max-3xl:top-0 @max-3xl:-mx-4 @max-3xl:px-4 @max-3xl:py-2">
+        <div className="z-10 flex items-center gap-2 bg-page @max-3xl:sticky @max-3xl:top-0 @max-3xl:-mx-4 @max-3xl:px-4 @max-3xl:py-2">
           <MenuSearch text={text} onType={setText} onClear={() => { setText(""); searchBox.current?.focus(); }} inputRef={searchBox} />
           {groups.length > 1 && <GroupMenuButton {...nav} />}
         </div>
         <div className="mt-2 mb-3 flex min-h-11 flex-wrap items-center gap-x-4 gap-y-2">
           {offersVeg && <ChoiceChip type="checkbox" label="Veg only" checked={vegOnly} onChange={(event) => setVegOnly(event.target.checked)} />}
-          <p role="status" className="min-w-0 tabular">
-            {isFiltered && `${shown.length ? inDishes(shown.length) : "No dishes"} found. `}
-            {unsuitable > 0 && (showsAll
-              ? `${inDishes(unsuitable)} below ${unsuitable === 1 ? "doesn't" : "don't"} suit you.`
-              : `${inDishes(unsuitable)} hidden because ${unsuitable === 1 ? "it doesn't" : "they don't"} suit you.`)}
-            {!isFiltered && unsuitable === 0 && dishes.length > 0 && `All ${inDishes(dishes.length)} suit you.`}
-          </p>
-          {unsuitable > 0 && (
-            <Button look="quiet" aria-expanded={showsAll} onClick={() => setShowsAll(!showsAll)} className="shrink-0 px-0!">
-              {showsAll ? "Hide" : "Show"}<span className="sr-only"> dishes that don&apos;t suit you</span>
-            </Button>
-          )}
+          <div className="flex min-w-0 items-center gap-3">
+            <p role="status" className="min-w-0 leading-snug tabular">
+              {isFiltered && `${shown.length ? inDishes(shown.length) : "No dishes"} found. `}
+              {unsuitable > 0 && (showsAll
+                ? `${inDishes(unsuitable)} below ${unsuitable === 1 ? "doesn't" : "don't"} suit you.`
+                : `${inDishes(unsuitable)} hidden because ${unsuitable === 1 ? "it doesn't" : "they don't"} suit you.`)}
+              {!isFiltered && unsuitable === 0 && dishes.length > 0 && `All ${inDishes(dishes.length)} suit you.`}
+            </p>
+            {unsuitable > 0 && (
+              <Button look="quiet" aria-expanded={showsAll} onClick={() => setShowsAll(!showsAll)} className="shrink-0 px-0!">
+                {showsAll ? "Hide" : "Show"}<span className="sr-only"> dishes that don&apos;t suit you</span>
+              </Button>
+            )}
+          </div>
+          {shown.length > 0 && <p className="text-[0.9375rem] text-soft @3xl:ml-auto">Photos are for illustration</p>}
         </div>
         {shown.length > 0 ? <MenuDishes groups={groups} /> : (
           <EmptyState title={emptyTitle(query, unsuitable, vegOnly)}>

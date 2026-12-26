@@ -1,6 +1,7 @@
 import type { Dish, Profile, Restaurant } from "@/lib/types";
 import { dishes, findRestaurant, fitsDiet, restaurants, toDish, type RawDish } from "./data";
 import { Failure } from "./failure";
+import { rankDishes, type SortBy } from "./options";
 
 const readNumber = (query: URLSearchParams, name: string) => (query.get(name) ? Number(query.get(name)) : null);
 const isAtMost = (value: number, most: number | null) => most === null || value <= most;
@@ -17,7 +18,7 @@ const isJain = (dish: RawDish) => fitsDiet(dish, { diet: "jain", allergens: [] }
 export function findDishes(profile: Profile, query: URLSearchParams): Dish[] {
   if (!profile.diet) throw new Failure(422, "diet_missing", "Choose what you eat in your profile first.");
   const number = (name: string) => readNumber(query, name);
-  return dishes
+  const found = dishes
     .filter((dish) => {
       const restaurant = findRestaurant(dish.restaurant_id)!;
       return restaurant.city === profile.city && restaurant.is_open
@@ -30,9 +31,13 @@ export function findDishes(profile: Profile, query: URLSearchParams): Dish[] {
         && isAtLeast(dish.rating, number("min_rating")) && isAtLeast(restaurant.rating, number("min_restaurant_rating"));
     })
     .map((dish) => toDish(dish, profile))
-    .filter((dish) => dish.conflicts.length === 0 && isAtMost(dish.eta_minutes, number("max_eta")))
-    .sort((a, b) => b.rating - a.rating)
-    .slice(0, number("limit") ?? 20);
+    .filter((dish) => dish.conflicts.length === 0 && isAtMost(dish.eta_minutes, number("max_eta")));
+  return rankDishes(found, {
+    words: (query.get("q") ?? "").toLowerCase().split(/\s+/).filter(Boolean),
+    budget: profile.default_budget,
+    sortBy: (query.get("sort_by") ?? "best") as SortBy,
+    limit: number("limit") ?? 20,
+  });
 }
 
 export function searchRestaurants(profile: Profile, query: URLSearchParams): Restaurant[] {

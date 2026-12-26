@@ -1,11 +1,21 @@
 import json
+import re
 from math import ceil
 
 import pytest
 from sqlalchemy import event, select
 from sqlalchemy.orm import Session
 
-from app.catalogue import get_menu, search_dishes, search_restaurants
+from app import cart
+from app.catalogue import (
+    DishFilters,
+    explain_nothing,
+    get_dish_group,
+    get_menu,
+    match_dishes,
+    search_dishes,
+    search_restaurants,
+)
 from app.db import engine
 from app.delivery import CITY_CENTRES, calculate_distance_km, get_user_location
 from app.models import Dish, Restaurant, User
@@ -47,6 +57,15 @@ def find_expected(pairs, user, rule=lambda dish, restaurant: True):
     }
 
 
+def find_all(db, user, **filters):
+    """Every version of every dish, before the ranking keeps one of each."""
+    return match_dishes(db, user, DishFilters(**filters))[0]
+
+
+def find_options(db, user, **filters):
+    return search_dishes(db, user, **{"limit": None, **filters})["dishes"]
+
+
 def get_ids(rows):
     return {row["id"] for row in rows}
 
@@ -85,23 +104,15 @@ def test_distance():
     ],
 )
 def test_each_filter(db, pairs, filters, rule):
-    found = get_ids(search_dishes(db, build_user(), limit=None, **filters))
+    found = get_ids(find_all(db, build_user(), **filters))
     assert found == find_expected(pairs, build_user(), rule)
     assert found
 
 
 def test_all_filters_match_the_same_dish(db, pairs):
     """Spicy, under 300, within 30 minutes, no peanut, veg."""
-    found = search_dishes(
-        db,
-        build_user(),
-        veg_only=True,
-        max_price=300,
-        min_spice=3,
-        max_eta=30,
-        exclude_allergens=["peanut"],
-        limit=None,
-    )
+    filters = {"max_price": 300, "min_spice": 3, "max_eta": 30, "exclude_allergens": ["peanut"]}
+    found = find_all(db, build_user(), veg_only=True, **filters)
     assert found
     for dish in found:
         assert dish["veg_type"] == "veg" and dish["price"] <= 300 and dish["spice_level"] >= 3
@@ -120,37 +131,222 @@ def test_all_filters_match_the_same_dish(db, pairs):
     )
 
 
-def test_order_and_limit(db):
-    found = search_dishes(db, build_user(), limit=None)
-    assert found == sorted(
-        found, key=lambda dish: (-dish["rating"], dish["eta_minutes"], dish["id"])
+def get_place_ratings(pairs):
+    return {place.id: float(place.rating) for _, place in pairs}
+
+
+@pytest.mark.parametrize("sort_by", ["best", "rating", "price", "eta"])
+@pytest.mark.parametrize("budget", [None, 250])
+def test_ranking(db, pairs, make_user, sort_by, budget):
+    user, places = make_user(default_budget=budget), get_place_ratings(pairs)
+    found = find_options(db, user, query="dosa", sort_by=sort_by)
+
+    def get_rank(dish):
+        first = {
+            "best": 0,
+            "rating": -dish["rating"],
+            "price": dish["price"],
+            "eta": dish["eta_minutes"],
+        }
+        return (
+            "dosa" not in dish["name"].lower(),
+            budget is not None and dish["price"] > budget,
+            first[sort_by],
+            -(dish["rating"] // 0.5),
+            dish["price"],
+            dish["eta_minutes"],
+            -places[dish["restaurant_id"]],
+            dish["id"],
+        )
+
+    assert len(found) > 5 and found == sorted(found, key=get_rank)
+    assert find_options(db, user, query="dosa", sort_by=sort_by, limit=5) == found[:5]
+
+
+def test_the_cart_budget_ranks_too(db, make_user):
+    user = make_user()
+    cart.set_budget(db, user, 200)
+    is_over = [dish["price"] > 200 for dish in find_options(db, user)]
+    assert True in is_over and False in is_over and is_over == sorted(is_over)
+
+
+def test_one_version_of_a_dish_per_restaurant(db):
+    found = find_options(db, build_user())
+    sizes = r"\s*\((Regular|Large|Special|Combo)\)$"
+    kept = [(dish["restaurant_id"], re.sub(sizes, "", dish["name"])) for dish in found]
+    assert len(kept) == len(set(kept)) < len(find_all(db, build_user()))
+    everything = {
+        (dish["restaurant_id"], re.sub(sizes, "", dish["name"]))
+        for dish in find_all(db, build_user())
+    }
+    assert set(kept) == everything
+
+
+@pytest.mark.parametrize("sort_by", ["best", "rating", "price", "eta"])
+@pytest.mark.parametrize("query", [None, "dosa", "khichdi"])
+def test_reasons_are_true(db, sort_by, query):
+    user = build_user("Hyderabad")
+    everything = find_all(db, user, query=query)
+    if query:
+        everything = [dish for dish in everything if query in dish["name"].lower()]
+    options = find_options(db, user, query=query, sort_by=sort_by, limit=5)
+    reasons = [dish["reason"] for dish in options]
+    for dish in options:
+        reason = dish["reason"]
+        if reason.startswith("Highest rated"):
+            assert reason == f"Highest rated, {dish['rating']}"
+            assert dish["rating"] == max(it["rating"] for it in everything)
+        elif reason.startswith("Cheapest"):
+            assert reason == f"Cheapest, ₹{dish['price']}"
+            assert dish["price"] == min(it["price"] for it in everything)
+        elif reason.startswith("Fastest"):
+            assert reason == f"Fastest, {dish['eta_minutes']} min"
+            assert dish["eta_minutes"] == min(it["eta_minutes"] for it in everything)
+        else:
+            assert reason == f"Rated {dish['rating']}, ₹{dish['price']}"
+    firsts = {"rating": "Highest rated", "price": "Cheapest", "eta": "Fastest"}
+    assert options[0]["reason"].startswith(firsts.get(sort_by, ""))
+    starts = [reason.split(",")[0] for reason in reasons if not reason.startswith("Rated")]
+    assert len(starts) == len(set(starts))
+
+
+def test_shown_dishes_are_left_out_with_their_other_sizes(db):
+    user = build_user("Hyderabad")
+    first = find_options(db, user, query="dosa", limit=5)
+    second = find_options(
+        db, user, query="dosa", limit=5, exclude_dish_ids=[dish["id"] for dish in first]
     )
-    assert search_dishes(db, build_user(), limit=7) == found[:7]
+
+    def get_groups(dishes):
+        return {(dish["restaurant_id"], dish["name"].split(" (")[0]) for dish in dishes}
+
+    assert second and not get_groups(first) & get_groups(second)
+    everything = [dish["id"] for dish in find_all(db, user, query="millet khichdi")]
+    nothing = search_dishes(db, user, query="millet khichdi", exclude_dish_ids=everything)
+    assert nothing["dishes"] == [] and nothing["closest"] is None
+    assert "already shown" in nothing["reason"]
 
 
-@pytest.mark.parametrize("query", ["dosa", "Dosa Darbar"])
-def test_dishes_named_like_the_query_come_first(db, query):
-    found = search_dishes(db, build_user("Hyderabad"), query=query, limit=None)
-    is_named = ["dosa" in dish["name"].lower() for dish in found]
-    assert True in is_named and False in is_named
-    assert is_named == sorted(is_named, reverse=True)
-    for group in (True, False):
-        ratings = [
-            dish["rating"] for dish, named in zip(found, is_named, strict=True) if named is group
-        ]
-        assert ratings == sorted(ratings, reverse=True)
+@pytest.mark.parametrize(
+    "query, rule",
+    [
+        ("jain khichdi", lambda dish: dish["jain_friendly"]),
+        ("vegetarian khichdi", lambda dish: dish["veg_type"] == "veg"),
+        ("eggless rice", lambda dish: dish["veg_type"] == "veg" and "egg" not in dish["allergens"]),
+    ],
+)
+def test_diet_words_become_filters(db, query, rule):
+    user, word = build_user("Hyderabad"), query.split()[1]
+    found = get_ids(find_options(db, user, query=query))
+    everything = find_options(db, user, query=word)
+    assert found and found <= {it["id"] for it in find_all(db, user, query=word) if rule(it)}
+    assert len(found) <= len(everything)
+
+
+def test_diet_words_stay_when_they_are_in_a_name(db):
+    found = find_options(db, build_user("Hyderabad"), query="veg biryani")
+    assert found and all("Veg Dum Biryani" in dish["name"] for dish in found)
+
+
+def test_diet_words_never_widen_the_rules(db):
+    veg = build_user("Hyderabad", "veg", ["dairy"])
+    for dish in find_options(db, veg, query="jain rice", exclude_allergens=["peanut"]):
+        assert dish["jain_friendly"] and not {"dairy", "peanut"} & set(dish["allergens"])
+    assert find_options(db, build_user("Hyderabad"), query="non veg khichdi") == []
+    assert find_options(db, build_user(diet="veg"), query="nonveg") == []
+
+
+@pytest.mark.parametrize(
+    "city, diet, allergens, filters, reason",
+    [
+        (
+            "Pune",
+            "veg",
+            ["soy"],
+            {"cuisine": "Chinese"},
+            "125 Chinese dishes match, but all contain soy.",
+        ),
+        (
+            "Chennai",
+            "nonveg",
+            ["shellfish"],
+            {"query": "prawn curry"},
+            '23 dishes match "prawn curry", but all contain shellfish.',
+        ),
+        (
+            "Hyderabad",
+            "veg",
+            [],
+            {"cuisine": "chinese"},
+            "There are no Chinese dishes in Hyderabad.",
+        ),
+        ("Pune", "veg", [], {"query": "pizza"}, 'No dish in Pune matches "pizza".'),
+        (
+            "Hyderabad",
+            "nonveg",
+            [],
+            {"max_price": 150},
+            "500 dishes match, but all cost more than ₹150.",
+        ),
+    ],
+)
+def test_an_empty_search_gives_its_reason(db, city, diet, allergens, filters, reason):
+    found = search_dishes(db, build_user(city, diet, allergens), **filters)
+    assert (found["dishes"], found["reason"]) == ([], reason)
+
+
+@pytest.mark.parametrize(
+    "blocks, reason",
+    [
+        (
+            [["contain soy"]] * 4 + [["cost more than ₹150"]] * 2,
+            "6 Chinese dishes match, but 4 contain soy and 2 cost more than ₹150.",
+        ),
+        (
+            [["contain soy"], ["contain soy"], ["aren't vegetarian"]],
+            "3 Chinese dishes match, but 2 contain soy and 1 isn't vegetarian.",
+        ),
+        (
+            [["contain soy", "cost more than ₹150"]] * 3,
+            "3 Chinese dishes match, but all contain soy.",
+        ),
+        ([["contain soy"]], "1 Chinese dish matches, but it contains soy."),
+        ([["aren't vegetarian"]] * 2, "2 Chinese dishes match, but none are vegetarian."),
+        (
+            [["contain soy"]] * 3 + [["cost more than ₹1"]] * 2 + [["are from closed restaurants"]],
+            "6 Chinese dishes match, but 3 contain soy, 2 cost more than ₹1 and 1 more misses "
+            "another limit.",
+        ),
+    ],
+)
+def test_the_words_of_a_reason(blocks, reason):
+    assert explain_nothing(build_user(), DishFilters(cuisine="Chinese"), blocks) == reason
+
+
+def test_the_closest_dish_above_the_limit_is_safe(db, pairs):
+    user = build_user("Hyderabad", "veg", ["tree_nut"])
+    found = search_dishes(db, user, max_price=150)
+    closest = found["closest"]
+    prices = {dish.id: dish.price for dish, _ in pairs}
+    allowed = find_expected(pairs, user)
+    assert found["dishes"] == [] and closest["id"] in allowed
+    assert closest["price"] == min(prices[dish_id] for dish_id in allowed) > 150
+    assert closest["reason"] == f"₹{closest['price'] - 150} over ₹150"
+    assert search_dishes(db, user, max_price=150, max_eta=1)["closest"] is None
+    again = search_dishes(db, user, max_price=150, exclude_dish_ids=[closest["id"]])
+    assert get_dish_group(again["closest"]) != get_dish_group(closest)
 
 
 @pytest.mark.parametrize("query", ["%", "_", "\\", "dosa%"])
 def test_wildcards_are_ordinary_characters(db, query):
-    assert search_dishes(db, build_user(), query=query) == []
+    assert find_options(db, build_user(), query=query) == []
     assert search_restaurants(db, build_user(), q=query) == []
 
 
 @pytest.mark.parametrize("diet", DIETS)
 def test_diets(db, pairs, diet):
     user = build_user(diet=diet)
-    found = get_ids(search_dishes(db, user, limit=None))
+    found = get_ids(find_all(db, user))
     assert found and found == find_expected(pairs, user)
 
 
@@ -158,16 +354,14 @@ def test_diets(db, pairs, diet):
 def test_allergens(db, pairs, allergen):
     # Open restaurants in this city use all seven allergens.
     user, anyone = build_user("Chennai", allergens=[allergen]), build_user("Chennai")
-    found = get_ids(search_dishes(db, user, limit=None))
+    found = get_ids(find_all(db, user))
     assert found and found == find_expected(pairs, user)
     assert found != find_expected(pairs, anyone)  # it did remove something
-    assert get_ids(search_dishes(db, anyone, exclude_allergens=[allergen], limit=None)) == found
+    assert get_ids(find_all(db, anyone, exclude_allergens=[allergen])) == found
 
 
 def test_excluding_adds_to_the_saved_allergens(db):
-    found = search_dishes(
-        db, build_user(allergens=["peanut"]), exclude_allergens=["soy"], limit=None
-    )
+    found = find_all(db, build_user(allergens=["peanut"]), exclude_allergens=["soy"])
     assert found
     assert not any({"peanut", "soy"} & set(dish["allergens"]) for dish in found)
 
@@ -178,7 +372,9 @@ def test_unknown_allergen_is_refused(db):
 
 
 def test_no_diet_finds_nothing(db):
-    assert search_dishes(db, build_user(diet=None)) == []
+    found = search_dishes(db, build_user(diet=None), max_price=1)
+    assert (found["dishes"], found["closest"]) == ([], None)
+    assert found["reason"] == "Choose your diet in your profile first."
     assert all(dish["conflicts"] for dish in get_menu(db, build_user(diet=None), "R001")["dishes"])
 
 
@@ -227,9 +423,7 @@ def test_restaurant_filters(db, pairs, filters, rule):
 def test_closed_restaurants(db, pairs):
     closed = {place.id for _, place in pairs if place.city == "Bengaluru" and not place.is_open}
     assert closed
-    assert not closed & {
-        dish["restaurant_id"] for dish in search_dishes(db, build_user(), limit=None)
-    }
+    assert not closed & {dish["restaurant_id"] for dish in find_all(db, build_user())}
     listed = search_restaurants(db, build_user())
     assert {it["id"] for it in listed[-len(closed) :]} == closed
     assert not any(dish["available"] for dish in get_menu(db, build_user(), min(closed))["dishes"])
@@ -367,9 +561,14 @@ def test_dish_route(client, pairs):
             and calculate_expected_eta(user, d, r) <= 40
         ),
     )
-    assert expected and get_ids(find(query)) == expected
+    found = get_ids(find(query))
+    assert found and found <= expected
     assert len(find("limit=5&q=dosa")) == 5
-    assert all("dosa" in dish["name"].lower() for dish in find("q=dosa")[:5])
+    assert all(dish["reason"] for dish in find("limit=5&q=dosa"))
+    cheapest = [dish["price"] for dish in find("sort_by=price")]
+    assert cheapest == sorted(cheapest)
+    assert find("sort_by=reviews")["code"] == "bad_request"
+    assert all("dosa" in dish["name"].lower() for dish in find("q=dosa")[:3])
     assert {dish["jain_friendly"] for dish in find("jain=true")} == {True}
     assert find("exclude_allergens=mustard")["code"] == "bad_allergens"
     assert find("q=nothing-like-this") == []
@@ -391,7 +590,7 @@ def test_descriptions_never_come_out(db, get):
     assert injected
     replies = [get(f"/api/restaurants?city={city}").json() for city in CITIES]
     replies += [get("/api/restaurants?q=darbar").json(), get("/api/restaurants/R058/menu").json()]
-    replies.append(search_dishes(db, build_user("Hyderabad"), query="Dosa Darbar 58", limit=None))
+    replies.append(find_options(db, build_user("Hyderabad"), query="Dosa Darbar 58"))
     assert any(it["id"] == "R058" for it in replies[CITIES.index("Hyderabad")])
     assert replies[-1]
     text = json.dumps(replies, ensure_ascii=False).lower()

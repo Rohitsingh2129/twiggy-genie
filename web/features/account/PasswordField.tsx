@@ -10,7 +10,7 @@ export function PasswordField(props: Omit<ComponentProps<typeof TextField>, "typ
     <div className="relative">
       <TextField label="Password" type={isShown ? "text" : "password"} required {...props} />
       <button type="button" onClick={() => setShown(!isShown)}
-        className="absolute -top-3 right-0 flex h-11 items-center underline decoration-edge underline-offset-4 hover:decoration-aubergine">
+        className="absolute -top-3 right-0 flex h-11 items-center underline decoration-edge underline-offset-4 hover:decoration-link">
         {isShown ? "Hide password" : "Show password"}
       </button>
     </div>

@@ -3,24 +3,24 @@
 import { useEffect, useId, useRef, type MouseEvent } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CartBar } from "@/components/CartBar";
-import { Button } from "@/components/ui/Button";
+import { GenieLogo } from "@/components/brand/GenieLogo";
 import { Icon } from "@/components/ui/Icon";
 import { useGeniePanel } from "@/state/genie-panel";
 import { ChatPanel } from "./ChatPanel";
+import { BAR_ITEM, GenieBar } from "./GenieBar";
 import { useReturnFocus } from "./use-return-focus";
 
 const LOOKS = {
-  panel: "flex w-[26rem] shrink-0 flex-col border-l border-rule bg-steel",
-  sheet: "fixed inset-x-0 top-0 z-40 flex h-dvh flex-col bg-steel",
+  panel: "flex w-[26rem] shrink-0 flex-col border-l border-rule",
+  sheet: "fixed inset-x-0 top-0 z-40 flex h-dvh flex-col",
 };
 
 export function GeniePanel({ look }: { look: "panel" | "sheet" }) {
   const { close, leave } = useGeniePanel();
   const pathname = usePathname();
   const isCheckout = pathname === "/checkout";
-  const hasMainAction = isCheckout || pathname === "/profile" || pathname.startsWith("/orders");
   const isSheet = look === "sheet";
+  const hasMainAction = !isSheet && (isCheckout || pathname === "/profile" || pathname.startsWith("/orders"));
   const Title = isSheet ? "h1" : "h2"; // The sheet hides the page and its h1.
   const titleId = useId();
   const panel = useRef<HTMLDivElement>(null);
@@ -47,14 +47,14 @@ export function GeniePanel({ look }: { look: "panel" | "sheet" }) {
   };
 
   return (
-    <div ref={panel} role={isSheet ? "dialog" : "complementary"} aria-modal={isSheet || undefined} aria-labelledby={titleId} onClick={onClick} className={LOOKS[look]}>
-      <div className="flex min-h-14 shrink-0 items-center gap-1 border-b border-rule bg-ticket pr-2 pl-4">
-        <Title id={titleId} className="mr-auto text-xl">Genie</Title>
-        <Link href="/chat" className="inline-flex min-h-11 items-center px-2 underline decoration-edge underline-offset-4 hover:decoration-aubergine">Open full page</Link>
-        <Button look="quiet" onClick={close} className="px-2"><Icon name="close" />Close</Button>
-      </div>
+    <div ref={panel} data-look="genie" role={isSheet ? "dialog" : "complementary"} aria-modal={isSheet || undefined} aria-labelledby={titleId} onClick={onClick} className={LOOKS[look]}>
+      <GenieBar>
+        <Title id={titleId} className="mr-auto"><GenieLogo /></Title>
+        <Link href="/chat" className={BAR_ITEM}>Open full page</Link>
+        <button type="button" onClick={close} className={BAR_ITEM}><Icon name="close" /><span className="max-[22rem]:sr-only">Close</span></button>
+      </GenieBar>
       <div className="min-h-0 flex-1">
-        <ChatPanel look="panel" hasMainAction={hasMainAction}>{!isCheckout && <CartBar />}</ChatPanel>
+        <ChatPanel look="panel" hasMainAction={hasMainAction} showsCart={!isCheckout} />
       </div>
     </div>
   );

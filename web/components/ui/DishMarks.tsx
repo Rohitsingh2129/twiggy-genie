@@ -4,7 +4,7 @@ import type { VegType } from "@/lib/types";
 /** Indian food packs use a dot for veg and a triangle for non-veg. The text
  *  label is always there, so nothing depends on colour. */
 export function VegMark({ type }: { type: VegType }) {
-  const colour = { veg: "text-leaf", egg: "text-turmeric-ink", nonveg: "text-rani-ink" }[type];
+  const colour = { veg: "text-veg", egg: "text-warn", nonveg: "text-danger" }[type];
   return (
     <span className="inline-flex items-center gap-1 whitespace-nowrap">
       <svg viewBox="0 0 16 16" aria-hidden="true" className={`size-3.5 shrink-0 ${colour}`} fill="none" stroke="currentColor" strokeWidth="1.6">
@@ -23,7 +23,7 @@ export function Spice({ level }: { level: number }) {
     <span className="inline-flex items-center gap-1 whitespace-nowrap">
       <span aria-hidden="true" className="flex items-end gap-px">
         {[1, 2, 3, 4, 5].map((step) => (
-          <span key={step} className={`w-1 rounded-t-full ${step <= level ? "bg-rani" : "bg-rule"}`} style={{ height: 4 + step * 1.8 }} />
+          <span key={step} className={`w-1 rounded-t-full ${step <= level ? "bg-chilli" : "bg-rule"}`} style={{ height: 4 + step * 1.8 }} />
         ))}
       </span>
       Spice {level}<span className="sr-only"> out of 5</span>

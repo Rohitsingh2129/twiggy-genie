@@ -1,19 +1,29 @@
 import json
 import time
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, field
 
-from app.genie.llm import Models
-from app.genie.memory import Memory, learn_dishes
-from app.genie.prompt import Profile
-from app.genie.record import TurnRecord
-from app.genie.twiggy import Twiggy
+from app.genie.choice import says_words
+from app.genie.memory import Memory, learn_dishes, note_shown
+from app.genie.rules import (
+    CART_TOOLS,
+    SEARCHES_AFTER_EMPTY,
+    check,
+    close_preview,
+    find_chat_conflicts,
+    may_change_cart,
+    note_added,
+    note_cart,
+    note_refusal,
+    prepare,
+    prepare_search,
+    remember_allergens,
+)
+from app.genie.state import Find, Outcome, Turn, refuse
 from app.schemas import ALLERGENS
 
 MAX_TOOL_CALLS = 8
-MAX_DISHES = 8
 HIDDEN_TOOLS = {"place_order"}
-CART_TOOLS = {"add_to_cart", "update_cart_item"}
+PREVIEW = "preview_order"
 
 ASK_USER = {
     "name": "ask_user",
@@ -22,11 +32,14 @@ ASK_USER = {
     "parameters": {
         "type": "object",
         "properties": {
-            "question": {"type": "string", "description": "One question, in the user's language"},
+            "question": {
+                "type": "string",
+                "description": "One question, in your reply's language",
+            },
             "options": {
                 "type": "array",
                 "items": {"type": "string"},
-                "description": "2 to 4 short answers to choose from",
+                "description": "2 to 4 short answers to choose from, in the same language",
             },
         },
         "required": ["question", "options"],
@@ -57,43 +70,18 @@ CLOSE_PREVIEW = {
 
 DISH_FIELDS = (
     "id name restaurant_name restaurant_id price rating eta_minutes spice_level veg_type allergens"
+    " reason"
 ).split()
 ORDER_FIELDS = "id status restaurant_name total eta_minutes can_cancel".split()
 
 
-@dataclass
-class Turn:
-    twiggy: Twiggy
-    tools: list[dict]
-    models: Models
-    profile: Profile
-    shown_preview: dict | None
-    emit: Callable[..., None]
-    is_disconnected: Callable[[], Awaitable[bool]]
-    record: TurnRecord
-    refused: set[str] = field(default_factory=set)
-    found_dishes: list[dict] = field(default_factory=list)
-    preview: dict | None = None
-    has_changed_cart: bool = False
-    is_placing: bool = False
-
-
-@dataclass
-class Outcome:
-    summary: str
-    output: dict
-    events: list[dict] = field(default_factory=list)
-    ok: bool = True
-
-
-def list_llm_tools(server_tools: list[dict], has_preview: bool) -> list[dict]:
-    offered = [tool for tool in server_tools if tool["name"] not in HIDDEN_TOOLS]
-    local = [ASK_USER, REMEMBER_ALLERGIES, *([CLOSE_PREVIEW] if has_preview else [])]
+def list_llm_tools(turn: Turn, has_preview: bool) -> list[dict]:
+    """Without the cart while the user only wants to see other options."""
+    hidden = HIDDEN_TOOLS if may_change_cart(turn) else {*HIDDEN_TOOLS, *CART_TOOLS, PREVIEW}
+    offered = [tool for tool in turn.tools if tool["name"] not in hidden]
+    asking = [] if turn.is_still_vague else [ASK_USER]
+    local = [*asking, REMEMBER_ALLERGIES, *([CLOSE_PREVIEW] if has_preview else [])]
     return [*offered, *local]
-
-
-def refuse(code: str, message: str) -> Outcome:
-    return Outcome(message, {"refused": message, "code": code}, ok=False)
 
 
 def pick(record: dict, fields: list[str]) -> dict:
@@ -125,33 +113,6 @@ def shorten_preview(preview: dict) -> dict:
 
 def shorten_order(order: dict) -> dict:
     return {**pick(order, ORDER_FIELDS), "items": shorten_items(order["items"])}
-
-
-def close_preview(memory: Memory) -> list[dict]:
-    if memory["preview"] is None:
-        return []
-    closed = memory["preview"]["confirmation_id"]
-    memory["preview"] = None
-    return [{"type": "preview_closed", "confirmation_id": closed}]
-
-
-def remember_allergens(memory: Memory, allergens: list[str]) -> list[dict]:
-    """Returns the events to send. A waiting preview closes, because it wasn't checked for them."""
-    added = [it for it in allergens if it in ALLERGENS and it not in memory["allergens"]]
-    if not added:
-        return []
-    memory["allergens"] = [*memory["allergens"], *added]
-    return close_preview(memory)
-
-
-def find_chat_conflicts(memory: Memory, dish_id: str) -> str | None:
-    dish = memory["known_dishes"].get(dish_id)
-    if dish is None:
-        return None
-    found = [it.replace("_", " ") for it in dish["allergens"] if it in memory["allergens"]]
-    if not found:
-        return None
-    return f"{dish['name']} contains {' and '.join(found)}, which the user must avoid."
 
 
 async def learn_cart(turn: Turn, memory: Memory) -> list[str]:
@@ -187,53 +148,64 @@ async def check_chat_allergens(
 
 
 async def read_search(turn: Turn, memory: Memory, values: dict, data: dict) -> Outcome:
-    dishes = data["dishes"][:MAX_DISHES]
+    is_cheaper_search = turn.wants_others and values.get("max_price") != memory["limit"]
+    closest = None if is_cheaper_search else data["closest"]
+    dishes = data["dishes"] or ([closest] if closest else [])
     learn_dishes(memory, dishes)
-    turn.found_dishes = dishes
+    if dishes:
+        turn.finds.append(Find(dishes, values.get("query"), not data["dishes"]))
+    if not data["dishes"]:
+        if turn.searches_left is None:
+            turn.searches_left = SEARCHES_AFTER_EMPTY
+        if not turn.nothing_found and says_words(values.get("query"), turn.text):
+            turn.nothing_found = data["reason"]
+        output = {"dishes": [], "reason": data["reason"]}
+        if closest:
+            output["closest_above_the_limit"] = pick(closest, DISH_FIELDS)
+        return Outcome(data["reason"], output)
     wanted = values.get("query") or values.get("cuisine")
     summary = f"Searched for {wanted}" if wanted else "Searched the menus"
     if values.get("max_price"):
         summary += f" under ₹{values['max_price']}"
-    summary += f", {len(dishes)} found"
+    count = len(dishes)
+    summary += f", {count} {'option' if count == 1 else 'options'}"
     return Outcome(summary, {"dishes": [pick(dish, DISH_FIELDS) for dish in dishes]})
 
 
 async def read_menu(turn: Turn, memory: Memory, values: dict, data: dict) -> Outcome:
+    """The dishes come from a search in this restaurant, for the same ranking and rules."""
     restaurant = data["restaurant"]
     learn_dishes(memory, data["dishes"])
-    can_order = [
-        dish
-        for dish in data["dishes"]
-        if dish["available"]
-        and not dish["conflicts"]
-        and not find_chat_conflicts(memory, dish["id"])
-    ]
-    can_order.sort(key=lambda dish: -dish["rating"])
-    turn.found_dishes = can_order[:MAX_DISHES]
-    output = {
-        "restaurant": pick(restaurant, ["id", "name", "city", "cuisine", "is_open"]),
-        "orderable_dishes": len(can_order),
-        "best_dishes": [pick(dish, DISH_FIELDS) for dish in turn.found_dishes],
-    }
-    return Outcome(f"Read the menu of {restaurant['name']}", output)
-
-
-def note_cart(memory: Memory, cart: dict) -> dict:
-    memory["cart_version"] = cart["version"]
-    return {"type": "cart", "cart": cart}
+    search = prepare_search(turn, memory, {"restaurant_id": restaurant["id"]})
+    found = await turn.twiggy.call("search_restaurants", search)
+    if not found.ok:
+        return refuse(found.code, found.message)
+    output = (await read_search(turn, memory, search, found.data)).output
+    turn.query = None
+    shown = pick(restaurant, ["id", "name", "city", "cuisine", "is_open"])
+    return Outcome(f"Read the menu of {restaurant['name']}", {"restaurant": shown, **output})
 
 
 async def read_cart(turn: Turn, memory: Memory, values: dict, data: dict) -> Outcome:
-    note_cart(memory, data)
+    note_cart(turn, memory, data)
     return Outcome("Read your cart", shorten_cart(data))
 
 
 async def read_cart_change(turn: Turn, memory: Memory, values: dict, data: dict) -> Outcome:
     turn.has_changed_cart = True
-    turn.refused = {key for key in turn.refused if not key.startswith("preview_order")}
-    line = next((it for it in data["items"] if it["dish_id"] == values["dish_id"]), None)
+    turn.refused = {key for key in turn.refused if not key.startswith(PREVIEW)}
+    event, dish_id = note_cart(turn, memory, data), values["dish_id"]
+    output = shorten_cart(data)
+    line = next((it for it in data["items"] if it["dish_id"] == dish_id), None)
+    if line and "start_new_cart" in values:
+        note_added(turn, memory, dish_id)
+        old = turn.replaces
+        if old and old["dish_id"] in memory["cart_lines"] and old["dish_id"] != dish_id:
+            output["next_step"] = f"Swap: now set {old['name']} ({old['dish_id']}) to 0."
+    elif line:
+        memory["focus"] = dish_id
     summary = f"Your cart has {line['quantity']} × {line['name']}" if line else "Removed the dish"
-    return Outcome(summary, shorten_cart(data), [note_cart(memory, data)])
+    return Outcome(summary, output, [event])
 
 
 async def show_preview(turn: Turn, memory: Memory, preview: dict) -> list[dict]:
@@ -241,10 +213,11 @@ async def show_preview(turn: Turn, memory: Memory, preview: dict) -> list[dict]:
     if preview["cart_version"] != memory["cart_version"]:
         cart = await turn.twiggy.call("view_cart", {})
         if cart.ok:
-            events.append(note_cart(memory, cart.data))
+            events.append(note_cart(turn, memory, cart.data))
     preview["alternatives"] = [
         it for it in preview["alternatives"] if not find_chat_conflicts(memory, it["dish_id"])
     ]
+    note_shown(memory, [it["dish_id"] for it in preview["alternatives"]])
     memory["preview"] = pick(
         preview, ["confirmation_id", "confirmations_received", "cart_version", "expires_at"]
     )
@@ -269,12 +242,11 @@ async def read_placed(turn: Turn, memory: Memory, values: dict, data: dict) -> O
     if data["status"] == "needs_confirmation":
         events = await show_preview(turn, memory, data["preview"])
         return Outcome("This order needs a second yes", {"status": data["status"]}, events)
-    memory["preview"] = None
-    memory["has_ordered"] = True
+    memory.update(preview=None, has_ordered=True, options=[], replaces=None)
     order = data["order"]
     turn.emit({"type": "order", "order": order, "placed": True})
     cart = await turn.twiggy.call("view_cart", {})
-    events = [note_cart(memory, cart.data)] if cart.ok else []
+    events = [note_cart(turn, memory, cart.data)] if cart.ok else []
     summary = f"Placed your order with {order['restaurant_name']}"
     return Outcome(summary, {"status": data["status"], "order_id": order["id"]}, events)
 
@@ -293,7 +265,7 @@ READERS = {
 
 async def perform(turn: Turn, memory: Memory, name: str, values: dict) -> Outcome:
     if name == "remember_allergies":
-        events = remember_allergens(memory, values.get("allergens") or [])
+        events = remember_allergens(turn, memory, values.get("allergens") or [])
         known = ", ".join(memory["allergens"]).replace("_", " ") or "nothing new"
         return Outcome(f"Avoiding {known} in this chat", {"avoiding": memory["allergens"]}, events)
     if name == "close_preview":
@@ -302,6 +274,7 @@ async def perform(turn: Turn, memory: Memory, name: str, values: dict) -> Outcom
         return problem
     reply = await turn.twiggy.call(name, values)
     if not reply.ok:
+        memory["may_start_new_cart"] = reply.code == "different_restaurant"
         return refuse(reply.code, reply.message)
     if name not in READERS:
         return Outcome("Finished a step", reply.data)
@@ -317,9 +290,11 @@ async def run_tool(
     turn.record.tool_calls.append(call)
     turn.emit({"type": "tool_start", "id": call_id, "name": name, "input": values})
     started = time.monotonic()
-    outcome = await action()
+    try:
+        outcome = await action()
+    finally:
+        call["duration_ms"] = round((time.monotonic() - started) * 1000)
     call["ok"] = outcome.ok
-    call["duration_ms"] = round((time.monotonic() - started) * 1000)
     turn.emit(
         {
             "type": "tool_end",
@@ -347,22 +322,38 @@ def says_enough(turn: Turn) -> bool:
     )
 
 
+def needs_the_cart(turn: Turn, memory: Memory, name: str, values: dict) -> bool:
+    """The user may have changed the cart in the app since Genie last saw it."""
+    if turn.cart is not None:
+        return False
+    if name == "add_to_cart":
+        is_known = values.get("dish_id") in memory["shown"] or turn.found_dishes
+        return bool(turn.picked) or not is_known
+    return name == "update_cart_item" or (name == "search_restaurants" and turn.wants_others)
+
+
 async def use_tool(turn: Turn, memory: Memory, name: str, values: dict) -> str:
     """Runs one tool the LLM asked for and returns what the LLM reads."""
-    offered = {tool["name"] for tool in list_llm_tools(turn.tools, has_preview=True)}
+    offered = {tool["name"] for tool in list_llm_tools(turn, has_preview=True)}
     if name not in offered:
         return "There is no such tool."
-    if len(turn.record.tool_calls) >= MAX_TOOL_CALLS:
+    if turn.steps >= MAX_TOOL_CALLS:
         return "Tool limit reached. Answer with what you already know."
-    if name == "search_restaurants":
-        avoid = {*(values.get("exclude_allergens") or []), *memory["allergens"]}
-        if avoid:
-            values = {**values, "exclude_allergens": sorted(avoid)}
+    turn.steps += 1
+    if needs_the_cart(turn, memory, name, values):
+        await run_tool(turn, "view_cart", {}, lambda: perform(turn, memory, "view_cart", {}))
+    if problem := check(turn, memory, name, values):
+        note_refusal(turn, problem.output["code"], str(values.get("dish_id")))
+        return json.dumps(problem.output, ensure_ascii=False)
+    values = prepare(turn, memory, name, values)
     target = values.get("dish_id") if name in CART_TOOLS else json.dumps(values, sort_keys=True)
     key = f"{name}:{target}"
     if key in turn.refused:
         return "This was already refused. Tell the user why and offer something else."
     outcome = await run_tool(turn, name, values, lambda: perform(turn, memory, name, values))
+    if name in CART_TOOLS:
+        turn.is_change_refused = not outcome.ok
     if not outcome.ok and outcome.output["code"] != "unknown_dish":
         turn.refused.add(key)
+        turn.refusals.append(outcome.output)
     return json.dumps(outcome.output, ensure_ascii=False)

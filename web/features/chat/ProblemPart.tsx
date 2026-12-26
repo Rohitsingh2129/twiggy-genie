@@ -17,8 +17,8 @@ interface ProblemPartProps {
 export function ProblemPart({ code, message, canFix, onRetry, onNewPreview }: ProblemPartProps) {
   const isPreview = code.startsWith("preview_");
   return (
-    <div className="flex flex-wrap items-center gap-3 border-l-4 border-rani bg-rani-wash px-4 py-3">
-      <Icon name="alert" className="size-5 text-rani-ink" />
+    <div className="flex flex-wrap items-center gap-3 rounded-card border border-danger bg-danger-wash px-4 py-3">
+      <Icon name="alert" className="size-5 text-danger" />
       <p className="min-w-40 flex-1 wrap-any">{message}</p>
       {canFix && (isPreview
         ? <Button onClick={onNewPreview}>Get a new preview</Button>

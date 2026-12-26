@@ -69,6 +69,8 @@ export interface Dish {
   available: boolean;
   /** Clashes with the profile, worded by the server, e.g. "Contains peanut". */
   conflicts: string[];
+  /** Why it is offered, such as "Cheapest, ₹184". Only in search results. */
+  reason?: string;
 }
 
 export interface Menu {
@@ -117,6 +119,11 @@ export interface SafetyCheck {
 /** Why an order needs a second yes. */
 export type ExtraReason = "large_order" | "over_budget";
 
+export interface Replaced {
+  dish_id: string;
+  name: string;
+}
+
 /** A dish that would bring the total within budget in place of one in the cart. */
 export interface Alternative {
   dish_id: string;
@@ -124,7 +131,7 @@ export interface Alternative {
   veg_type: VegType;
   price: number;
   quantity: number;
-  replaces: { dish_id: string; name: string };
+  replaces: Replaced;
   new_total: number;
 }
 
@@ -193,7 +200,10 @@ export type ChatEvent =
   | { type: "text_delta"; text: string }
   | { type: "tool_start"; id: string; name: string; input: unknown }
   | { type: "tool_end"; id: string; summary: string; output: unknown; duration_ms: number; ok: boolean }
-  | { type: "dishes"; dishes: Dish[] }
+  /** `replaces` is the cart dish these are alternatives to. */
+  | { type: "dishes"; dishes: Dish[]; replaces: Replaced | null }
+  /** Allergies the user told only Genie. The app offers to save them. */
+  | { type: "save_allergens"; allergens: Allergen[] }
   | { type: "clarify"; question: string; options: string[] }
   | { type: "cart"; cart: Cart }
   | ({ type: "preview" } & Preview)
@@ -201,7 +211,7 @@ export type ChatEvent =
   | { type: "preview_closed"; confirmation_id: string }
   /** `placed` is true only when this message has just created the order. */
   | { type: "order"; order: Order; placed: boolean }
-  | { type: "error"; code: string; message: string }
+  | { type: "error"; code: string; message: string; turn_id?: string }
   | { type: "done" };
 
 /* Later features */

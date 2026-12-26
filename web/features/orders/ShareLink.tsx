@@ -28,7 +28,7 @@ export function ShareLink({ code }: { code: string }) {
   return (
     <div className="grid gap-2">
       <input readOnly value={link} aria-label="Link for your friends" onFocus={(event) => event.target.select()}
-        className="min-h-11 w-full rounded-sm border border-edge bg-ticket px-3" />
+        className="min-h-11 w-full rounded-sm border border-edge bg-card px-3" />
       <div className="flex flex-wrap gap-2">
         <Button onClick={copy}><Icon name={isCopied ? "check" : "link"} className="size-4" />{isCopied ? "Copied" : "Copy link"}</Button>
         {"share" in navigator && <Button onClick={share}>Share link</Button>}

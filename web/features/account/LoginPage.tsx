@@ -36,7 +36,7 @@ export function LoginPage({ badge, demo, isExpired, next }: LoginPageProps) {
 
   return (
     <AuthShell badge={badge} title="Log in" intro="Pick up where you left off.">
-      {isExpired && !problem && <p role="status" className="mb-5 border-l-4 border-turmeric bg-turmeric-wash px-4 py-3">You were logged out. Log in again.</p>}
+      {isExpired && !problem && <p role="status" className="mb-5 border-l-4 border-mango bg-warn-wash px-4 py-3">You were logged out. Log in again.</p>}
       <form method="post" noValidate onSubmit={logIn} onChange={(event) => setErrors(withoutEdited(errors, event))} className="grid gap-5">
         {problem && <ErrorNote message={problem} />}
         <TextField label="Email" name="email" type="email" autoComplete="email" required error={errors.email} />

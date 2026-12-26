@@ -1,44 +1,128 @@
 @import "tailwindcss";
 
-@theme {
-  /* Surfaces */
-  --color-steel: #f5f7f8;
-  --color-steel-deep: #d5dde2;
-  --color-ticket: #ffffff;
+/* Only the sun and moon button needs this. Everything else follows the values below. */
+@custom-variant dark {
+  [data-theme="dark"] & { @slot; }
+  @media (prefers-color-scheme: dark) {
+    [data-theme="system"] & { @slot; }
+  }
+}
 
-  /* Text. "soft" is for secondary text and passes AA on steel and white. */
-  --color-aubergine: #2b1230;
-  --color-aubergine-soft: #5d4863;
-
-  /* Turmeric is a fill behind aubergine text. Use turmeric-ink for text. */
-  --color-turmeric: #f5b301;
-  --color-turmeric-deep: #dc9f00;
-  --color-turmeric-wash: #fdf0c8;
-  --color-turmeric-ink: #7a5400;
-
-  /* Rani is a fill or a mark. Use rani-ink for text on steel. */
-  --color-rani: #d6246e;
-  --color-rani-ink: #b3185a;
-  --color-rani-wash: #fbe4ee;
-
-  --color-leaf: #1e7a46;
-  --color-leaf-ink: #196a3c;
-  --color-leaf-wash: #dff1e6;
-
-  /* Decorative rule, and a control border that reaches 3:1. */
-  --color-rule: #c3cdd3;
-  --color-edge: #6e7c86;
+/* "inline" lets an element with data-look="genie" change the values for all it holds. */
+@theme inline {
+  --color-page: var(--page);
+  --color-card: var(--card);
+  --color-well: var(--well);
+  --color-rule: var(--rule);
+  --color-edge: var(--edge);
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
+  --color-link: var(--link);
+  --color-focus: var(--focus);
+  --color-brand: var(--brand);
+  --color-on-brand: var(--on-brand);
+  --color-on-brand-soft: var(--on-brand-soft);
+  --color-bubble: var(--bubble);
+  --color-tint: var(--tint);
+  --color-on-tint: var(--on-tint);
+  --color-mango: var(--mango);
+  --color-mango-deep: var(--mango-deep);
+  --color-on-mango: var(--on-mango);
+  --color-warn: var(--warn);
+  --color-warn-wash: var(--warn-wash);
+  --color-danger: var(--danger);
+  --color-danger-wash: var(--danger-wash);
+  --color-chilli: var(--chilli);
+  --color-veg: var(--veg);
+  --color-scrim: var(--scrim);
+  --color-shadow: var(--shadow);
+  --color-art-line: var(--art-line);
+  --color-art-plate: var(--art-plate);
+  --color-art-shade: var(--art-shade);
+  --color-art-cream: var(--art-cream);
+  --color-art-pale: var(--art-pale);
 
   --font-sans: "Anek Latin Variable", "Anek Devanagari Variable", system-ui, sans-serif;
   --breakpoint-xs: 26rem;
+
+  --radius-sm: 0.625rem;
+  --radius-card: 1.125rem;
+  --shadow-card: 0 1px 2px var(--shadow);
+  --shadow-lift: 0 8px 24px var(--shadow);
 }
 
 @layer base {
-  html {
-    background: var(--color-steel);
-    color: var(--color-aubergine);
-    -webkit-text-size-adjust: 100%;
+  :root { color-scheme: light dark; }
+  :root[data-theme="light"] { color-scheme: light; }
+  :root[data-theme="dark"] { color-scheme: dark; }
+
+  /* Each value is light first, then dark. Text on its background passes WCAG AA in both. */
+  :root {
+    --page: light-dark(#f6f8f5, #0f1713);
+    --card: light-dark(#ffffff, #18231d);
+    --well: light-dark(#e2e9e3, #26342c);
+    --rule: light-dark(#d5ddd6, #2c3b33);
+    --edge: light-dark(#6b7d72, #768c80);
+
+    --ink: light-dark(#17261e, #eaf2ed);
+    --soft: light-dark(#4d5f55, #a9bbb0);
+    --link: light-dark(#0e5a3c, #7fd6a6);
+    --focus: light-dark(#0e5a3c, #eaf2ed);
+
+    --brand: light-dark(#0e5a3c, #0b3f2b);
+    --on-brand: #ffffff;
+    --on-brand-soft: light-dark(#d3e6db, #bdd6c8);
+    --bubble: light-dark(#4b2a8c, #6b46c1);
+    --tint: light-dark(#e3f1e8, #1c3a2b);
+    --on-tint: light-dark(#0e5a3c, #a6e3c0);
+
+    --mango: #ffb627;
+    --mango-deep: #f5a30a;
+    --on-mango: #17261e;
+
+    --warn: light-dark(#7a5200, #ffcc66);
+    --warn-wash: light-dark(#fff1d1, #37290c);
+    --danger: light-dark(#ad2a1a, #ffa394);
+    --danger-wash: light-dark(#fce8e4, #3f1d18);
+    --chilli: light-dark(#d13a22, #f2725c);
+    --veg: light-dark(#1e7a46, #6ccb93);
+
+    --scrim: rgb(8 14 11 / 0.6);
+    --shadow: light-dark(rgb(23 38 30 / 0.14), rgb(0 0 0 / 0.45));
+    --photo-dim: light-dark(rgb(0 0 0 / 0), rgb(0 0 0 / 0.14));
+
+    --art-line: light-dark(#17261e, #0c1410);
+    --art-plate: light-dark(#ffffff, #e6eee9);
+    --art-shade: light-dark(#d5dfd8, #a7b8ad);
+    --art-cream: light-dark(#fff1d1, #f3dfb0);
+    --art-pale: light-dark(#e3f1e8, #bfe0cc);
   }
+
+  [data-look="genie"] {
+    --page: light-dark(#f1ecfb, #1d1630);
+    --card: light-dark(#ffffff, #2a2144);
+    --well: light-dark(#dfd6f3, #3a2f5a);
+    --rule: light-dark(#d5caee, #453a69);
+    --edge: light-dark(#77689a, #9080b8);
+
+    --ink: light-dark(#21163a, #f0ebfa);
+    --soft: light-dark(#574c70, #beb3d6);
+    --link: light-dark(#4b2a8c, #c9b6f5);
+    --focus: light-dark(#4b2a8c, #f0ebfa);
+
+    --brand: #4b2a8c;
+    --on-brand-soft: #e0d6f7;
+    --tint: light-dark(#e6dcfa, #3d2f69);
+    --on-tint: light-dark(#4b2a8c, #dccffb);
+    --shadow: light-dark(rgb(33 22 58 / 0.14), rgb(0 0 0 / 0.45));
+  }
+
+  html, [data-look="genie"] {
+    background: var(--page);
+    color: var(--ink);
+  }
+
+  html { -webkit-text-size-adjust: 100%; }
 
   body {
     font-family: var(--font-sans);
@@ -61,9 +145,9 @@
   button:not(:disabled), summary { cursor: pointer; }
 
   :focus-visible {
-    outline: 3px solid var(--color-aubergine);
+    outline: 3px solid var(--focus);
     outline-offset: 2px;
-    border-radius: 2px;
+    border-radius: 4px;
   }
 }
 
@@ -77,6 +161,13 @@
   font-stretch: 112%;
 }
 
+/* The two names beside their logos. */
+@utility type-brand {
+  font-stretch: 125%;
+  font-weight: 800;
+  line-height: 1;
+}
+
 @utility tabular {
   font-variant-numeric: tabular-nums;
 }
@@ -84,6 +175,25 @@
 /* Long unbroken Hindi or Hinglish text must wrap instead of overflowing. */
 @utility wrap-any {
   overflow-wrap: anywhere;
+}
+
+/* On a brand coloured bar the usual link and focus colours would disappear. */
+@utility on-brand-bar {
+  --focus: var(--mango);
+  --link: var(--on-brand);
+  background: var(--brand);
+  color: var(--on-brand);
+}
+
+/* A little darker on dark pages, so that photos don't glare. */
+@utility photo {
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--photo-dim);
+    pointer-events: none;
+  }
 }
 
 /* The torn lower edge of a kitchen ticket. */

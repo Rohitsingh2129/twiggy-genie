@@ -8,7 +8,7 @@ export function Skeleton({ lines = 3, label }: { lines?: number; label: string }
     <div role="status" className="grid gap-3">
       <span className="sr-only">{label}</span>
       {Array.from({ length: lines }, (_, i) => (
-        <span key={i} aria-hidden="true" className="h-5 animate-[shimmer_1.4s_ease-in-out_infinite] rounded-sm bg-steel-deep" style={{ width: `${92 - ((i * 23) % 45)}%` }} />
+        <span key={i} aria-hidden="true" className="h-5 animate-[shimmer_1.4s_ease-in-out_infinite] rounded-sm bg-well" style={{ width: `${92 - ((i * 23) % 45)}%` }} />
       ))}
     </div>
   );
@@ -26,8 +26,8 @@ export function EmptyState({ title, heading: Heading = "h2", children }: { title
 
 export function ErrorNote({ message, onRetry, retryLabel = "Try again" }: { message: string; onRetry?: () => void; retryLabel?: string }) {
   return (
-    <div role="alert" className="flex flex-wrap items-center gap-3 border-l-4 border-rani bg-rani-wash px-4 py-3">
-      <Icon name="alert" className="size-5 text-rani-ink" />
+    <div role="alert" className="flex flex-wrap items-center gap-3 border-l-4 border-chilli bg-danger-wash px-4 py-3">
+      <Icon name="alert" className="size-5 text-danger" />
       <p className="min-w-40 flex-1 wrap-any">{message}</p>
       {onRetry && <Button onClick={onRetry}>{retryLabel}</Button>}
     </div>

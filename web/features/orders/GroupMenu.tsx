@@ -27,8 +27,8 @@ export function GroupMenu({ code, me, onAdd }: GroupMenuProps) {
   const suitable = dishes.filter((dish) => !dish.conflicts.length);
   const unsuitable = dishes.filter((dish) => dish.conflicts.length);
   const rows = (list: Dish[]) => (
-    <ul className="mt-2 border-t border-rule">
-      {list.map((dish) => <DishRow key={dish.id} dish={dish} action={<Button onClick={() => onAdd(dish)} aria-label={`Add ${dish.name}, ${rupees(dish.price)}`}><Icon name="plus" className="size-4" />Add</Button>} showRestaurant={false} />)}
+    <ul className="mt-3 rounded-card border border-rule bg-card px-4">
+      {list.map((dish) => <DishRow key={dish.id} dish={dish} action={<Button look="add" onClick={() => onAdd(dish)} aria-label={`Add ${dish.name}, ${rupees(dish.price)}`}><Icon name="plus" className="size-4" />Add</Button>} showRestaurant={false} />)}
     </ul>
   );
 
@@ -36,13 +36,14 @@ export function GroupMenu({ code, me, onAdd }: GroupMenuProps) {
     <div className="grid min-w-0 content-start gap-8">
       <section aria-labelledby="menu-title">
         <h2 id="menu-title" className="text-xl wrap-any">Menu for {me.name}</h2>
-        <p className="mt-1 text-aubergine-soft">{needsInWords(me)}</p>
+        <p className="mt-1 text-soft">{needsInWords(me)}</p>
+        <p className="text-[0.9375rem] text-soft">Photos are for illustration</p>
         {suitable.length ? rows(suitable) : <p className="mt-2">No dish here fits what you told us. Ask the host about another restaurant.</p>}
       </section>
       {unsuitable.length > 0 && (
         <section aria-labelledby="unsuitable-title">
           <h2 id="unsuitable-title" className="text-xl">{plural(unsuitable.length, "dish", "dishes")} you can&apos;t add</h2>
-          <p className="mt-1 text-aubergine-soft">They clash with your diet or allergens.</p>
+          <p className="mt-1 text-soft">They clash with your diet or allergens.</p>
           {rows(unsuitable)}
         </section>
       )}

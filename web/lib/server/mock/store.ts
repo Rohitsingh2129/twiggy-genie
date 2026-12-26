@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
-import type { CartItem, GroupMember, Person, Preview, Profile } from "@/lib/types";
+import type { Allergen, CartItem, Dish, GroupMember, Person, Preview, Profile, Replaced } from "@/lib/types";
+import type { Wanted } from "./understand";
 
 /** The demo server keeps everything in memory. Restarting it clears all accounts. */
 export interface CartLine {
@@ -27,6 +28,17 @@ export interface Conversation {
   /** A request waiting for the answer to a clarifying question. */
   pending: string | null;
   hasDropped: boolean;
+  /** The last request, which "any alternative?" repeats. */
+  wanted: Wanted | null;
+  /** The options on offer, and every dish shown so far. */
+  options: Dish[];
+  shown: string[];
+  /** The cart dish the options would take the place of. */
+  replaces: Replaced | null;
+  /** The last dish added or changed here. */
+  focus: string | null;
+  limit: number | null;
+  avoid: Allergen[];
 }
 export interface Account {
   id: string;

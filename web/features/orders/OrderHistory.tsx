@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { GenieMark } from "@/components/brand/GenieLogo";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { EmptyState, ErrorNote, Skeleton } from "@/components/ui/States";
 import { api } from "@/lib/api";
@@ -22,7 +23,7 @@ export function OrderHistory() {
   const active = orders?.filter(isActive) ?? [];
   const past = orders?.filter((order) => !isActive(order)) ?? [];
   const hasActive = active.length > 0;
-  // With dishes in the cart, checkout is the yellow button on this screen.
+  // With dishes in the cart, checkout is the main button on this screen.
   const hasCart = Boolean(cart?.items.length);
 
   // One plain refresh for the whole list, instead of one stream per order.
@@ -45,7 +46,7 @@ export function OrderHistory() {
             <p>Your orders will be listed here.</p>
             <div className="flex flex-wrap gap-3">
               <ButtonLink href="/home" look={hasCart ? "plain" : "main"}>Browse food</ButtonLink>
-              <Button onClick={() => open()}>Ask Genie</Button>
+              <Button onClick={() => open()}><GenieMark className="-ml-1 size-6" />Ask Genie</Button>
             </div>
           </EmptyState>
         )}
@@ -62,7 +63,7 @@ export function OrderHistory() {
         {past.length > 0 && (
           <section aria-labelledby="past-orders">
             <h2 id="past-orders" className="text-xl">Past orders</h2>
-            <ul className="mt-3 rounded-sm border border-rule bg-ticket px-4 @2xl:px-6">{past.map((order) => <PastOrder key={order.id} order={order} />)}</ul>
+            <ul className="mt-3 rounded-card border border-rule bg-card px-4 @2xl:px-6">{past.map((order) => <PastOrder key={order.id} order={order} />)}</ul>
           </section>
         )}
       </div>

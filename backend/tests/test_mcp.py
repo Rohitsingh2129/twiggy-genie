@@ -123,7 +123,7 @@ def test_full_order(db, make_user, connect):
     found = read(call("search_restaurants", query="dosa", max_price=400))["dishes"]
     dish = found[0]
     menu = read(call("get_menu", restaurant_id=dish["restaurant_id"]))
-    assert dish in menu["dishes"]
+    assert dish["id"] in [it["id"] for it in menu["dishes"]]
     other = next(it for it in menu["dishes"] if it["id"] != dish["id"])
 
     read(call("add_to_cart", dish_id=dish["id"]))
@@ -230,13 +230,32 @@ def test_every_search_filter(make_user, connect):
         "min_rating": 3,
         "max_eta": 90,
         "exclude_allergens": ["Tree Nut"],
+        "jain_only": True,
+        "exclude_dish_ids": ["D0001"],
+        "sort_by": "price",
     }
     found = read(connect(make_user())("search_restaurants", **filters))["dishes"]
-    assert 0 < len(found) <= 10
+    assert 0 < len(found) <= 5
+    assert [dish["price"] for dish in found] == sorted(dish["price"] for dish in found)
+    assert found[0]["reason"] == f"Cheapest, ₹{found[0]['price']}"
     for dish in found:
+        assert dish["jain_friendly"] and dish["id"] != "D0001"
         assert dish["veg_type"] == "veg" and dish["price"] <= 400
         assert 1 <= dish["spice_level"] <= 4 and dish["eta_minutes"] <= 90
         assert "tree_nut" not in dish["allergens"] and dish["restaurant_name"]
+
+
+def test_an_empty_search_says_why(make_user, connect):
+    call = connect(make_user(city="Hyderabad", diet="veg", allergens=["soy"]))
+    found = read(call("search_restaurants", cuisine="Chinese"))
+    assert found == {
+        "dishes": [],
+        "reason": "There are no Chinese dishes in Hyderabad.",
+        "closest": None,
+    }
+    found = read(call("search_restaurants", max_price=150))
+    assert found["dishes"] == [] and "all cost more than ₹150" in found["reason"]
+    assert found["closest"]["price"] > 150 and "over ₹150" in found["closest"]["reason"]
 
 
 def test_confirmation_ids_that_cannot_order(db, make_user, connect, menu):

@@ -4,8 +4,8 @@ import { Icon } from "@/components/ui/Icon";
 import type { VoiceLanguage } from "./use-speech-input";
 
 const TOGGLE = "inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-sm border px-2.5";
-const OFF = "border-edge bg-ticket hover:border-aubergine";
-const ON = "border-aubergine bg-aubergine text-white";
+const OFF = "border-edge bg-card hover:border-link";
+const ON = "border-link bg-brand text-on-brand";
 
 interface VoiceInputProps {
   isListening: boolean;
@@ -23,7 +23,7 @@ export function VoiceInput({ isListening, language, onLanguage, onStart, onFinis
         <span className="@max-lg:sr-only">{isListening ? "Stop listening" : "Speak"}</span>
       </button>
       <select aria-label="Language you speak" value={language} disabled={isListening} onChange={(event) => onLanguage(event.target.value as VoiceLanguage)}
-        className="min-h-11 rounded-sm border border-edge bg-ticket px-2 disabled:opacity-55">
+        className="min-h-11 rounded-sm border border-edge bg-card px-2 disabled:opacity-55">
         <option value="en-IN">English</option>
         <option value="hi-IN" lang="hi">हिन्दी</option>
       </select>

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { GenieMark } from "@/components/brand/GenieLogo";
 import { Button } from "@/components/ui/Button";
 import { countInWords, countResults, removals, type Removal } from "./results";
 import { EMPTY_SEARCH, type Search, type Tab } from "@/lib/search";
@@ -52,10 +53,10 @@ export function NoResults({ search, otherCount, onChange }: NoResultsProps) {
         {advice?.best && <Button onClick={() => onChange(advice.best.changes)}>Remove {advice.best.label}</Button>}
         {otherCount ? <Button onClick={() => onChange({ tab: other })}>See {countInWords(other, otherCount)}</Button> : null}
         {(!hasFilters || advice?.best === null) && <Button onClick={() => onChange({ ...EMPTY_SEARCH, tab })}>Clear the search</Button>}
-        {(!hasFilters || advice) && <Button onClick={() => open(questionFor(search))}>Ask Genie instead</Button>}
+        {(!hasFilters || advice) && <Button onClick={() => open(questionFor(search))}><GenieMark className="-ml-1 size-6" />Ask Genie instead</Button>}
       </div>
       {tab === "dishes" && (
-        <p className="text-aubergine-soft">
+        <p className="text-soft">
           Dishes that clash with your diet or allergies are always left out.{" "}
           <Link href="/profile" className="inline-flex min-h-11 items-center underline underline-offset-4">Check your profile</Link>
         </p>

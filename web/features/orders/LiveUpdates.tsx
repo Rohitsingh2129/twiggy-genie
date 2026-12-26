@@ -20,8 +20,8 @@ export function LiveUpdates({ order, onOrder }: { order: Order; onOrder: (order:
   });
 
   return (
-    <p role="status" className={`mt-2 flex items-center gap-2 ${connection === "lost" ? "font-semibold text-rani-ink" : "text-aubergine-soft"}`}>
-      {connection === "live" && <span aria-hidden="true" className="size-2.5 rounded-full bg-rani" />}
+    <p role="status" className={`mt-2 flex items-center gap-2 ${connection === "lost" ? "font-semibold text-danger" : "text-soft"}`}>
+      {connection === "live" && <span aria-hidden="true" className="size-2.5 rounded-full bg-chilli" />}
       {NOTE[connection]}
     </p>
   );

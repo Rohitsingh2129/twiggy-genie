@@ -1,11 +1,14 @@
 """Adds up the results of a run and writes them as JSON and Markdown."""
 
 import json
+import sys
 from collections import Counter
 from math import ceil
 from pathlib import Path
 
-PRICES = json.loads((Path(__file__).parent / "prices.json").read_text(encoding="utf-8"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from app.genie.prices import PRICES, calculate_cost
 
 
 def add_tokens(turns: list[dict]) -> dict[str, Counter]:
@@ -14,19 +17,6 @@ def add_tokens(turns: list[dict]) -> dict[str, Counter]:
         for model, used in (turn["usage"] or {}).get("tokens_by_model", {}).items():
             models.setdefault(model, Counter()).update(used)
     return models
-
-
-def calculate_cost(models: dict[str, Counter]) -> float | None:
-    """None when a model has no known price."""
-    total = 0.0
-    for model, used in models.items():
-        price = PRICES["models"].get(model)
-        if price is None:
-            return None
-        fresh = used["input"] - used["cached_input"]
-        total += fresh * price["input"] + used["cached_input"] * price["cached_input"]
-        total += used["output"] * price["output"]
-    return total / PRICES["per_tokens"]
 
 
 def get_p95(values: list[float]) -> float:

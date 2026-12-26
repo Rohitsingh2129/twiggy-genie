@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, messageOf, RequestError } from "@/lib/api";
 import { rupees } from "@/lib/format";
-import type { Cart, CartItem, Dish } from "@/lib/types";
+import type { Cart, CartItem, Dish, Replaced } from "@/lib/types";
 import { useNotices } from "./notices";
 import { useProfile } from "./profile";
 
@@ -15,6 +15,8 @@ interface CartState {
   /** Id of the dish being changed right now, to disable its buttons. */
   busyDish: string | null;
   add: (dish: Dish) => Promise<void>;
+  /** Adds the dish, and only then removes the old one. */
+  swap: (dish: Dish, old: Replaced) => Promise<void>;
   setQuantity: (line: Line, quantity: number) => Promise<void>;
   remove: (line: Line) => Promise<void>;
   /** Takes a newer cart from the chat stream. Older ones are ignored. */
@@ -83,6 +85,22 @@ export function CartProvider({ children }: { children: ReactNode }) {
       .catch((problem) => notify(messageOf(problem)));
   }, [change, notify, replacing]);
 
+  const swap = useCallback(async (dish: Dish, old: Replaced) => {
+    const items = cart?.items ?? [];
+    const quantity = items.find((item) => item.dish_id === old.dish_id)?.quantity ?? 1;
+    try {
+      await change(dish.id, async () => {
+        const added = await api.addItem(dish.id, quantity, items.length === 1);
+        receive(added);
+        return added.items.some((item) => item.dish_id === old.dish_id) ? api.removeItem(old.dish_id) : added;
+      }, `Swapped ${old.name} for ${dish.name}`);
+    } catch (problem) {
+      if (problem instanceof RequestError && problem.code === "different_restaurant") {
+        setReplacing({ dish, message: problem.message });
+      } else notify(messageOf(problem));
+    }
+  }, [cart, change, notify, receive]);
+
   const setQuantity = useCallback((line: Line, quantity: number) =>
     change(line.dish_id, () => api.setQuantity(line.dish_id, quantity, line.person?.id), `${line.name}, quantity ${quantity}`)
       .catch((problem) => notify(messageOf(problem))), [change, notify]);
@@ -93,8 +111,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const cancelReplace = useCallback(() => setReplacing(null), []);
   const value = useMemo(
-    () => ({ cart, error, busyDish, add, setQuantity, remove, receive, reload, replacing, confirmReplace, cancelReplace }),
-    [cart, error, busyDish, add, setQuantity, remove, receive, reload, replacing, confirmReplace, cancelReplace],
+    () => ({ cart, error, busyDish, add, swap, setQuantity, remove, receive, reload, replacing, confirmReplace, cancelReplace }),
+    [cart, error, busyDish, add, swap, setQuantity, remove, receive, reload, replacing, confirmReplace, cancelReplace],
   );
   return <CartContext value={value}>{children}</CartContext>;
 }

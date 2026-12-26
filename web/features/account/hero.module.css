@@ -1,6 +1,7 @@
 /* The hero example. Without motion everything is simply there. */
 .mark {
-  background: linear-gradient(var(--color-turmeric), var(--color-turmeric)) 0 92% / 100% 0.22em no-repeat;
+  text-decoration: underline 0.14em var(--mango);
+  text-underline-offset: 0.22em;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -11,5 +12,5 @@
 }
 
 @keyframes appear { from { opacity: 0; } }
-@keyframes underline { from { background-size: 0 0.22em; } }
+@keyframes underline { from { text-decoration-color: transparent; } }
 @keyframes print { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }

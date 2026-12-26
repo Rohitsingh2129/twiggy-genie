@@ -1,8 +1,10 @@
 from dataclasses import dataclass, field
+from uuid import uuid4
 
 
 @dataclass
 class TurnRecord:
+    id: str = field(default_factory=lambda: uuid4().hex)
     tool_calls: list[dict] = field(default_factory=list)
     llm_requests: int = 0
     input_tokens: int = 0
@@ -22,6 +24,10 @@ class TurnRecord:
         total = self.tokens_by_model.setdefault(model, dict.fromkeys(used, 0))
         for name, count in used.items():
             total[name] += count
+
+    def list_tool_calls(self) -> list[dict]:
+        """Without the inputs, which can hold the user's words."""
+        return [{key: it[key] for key in ("name", "ok", "duration_ms")} for it in self.tool_calls]
 
     def get_usage(self) -> dict:
         return {

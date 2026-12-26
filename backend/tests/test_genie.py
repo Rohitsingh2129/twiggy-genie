@@ -5,111 +5,23 @@ from uuid import uuid4
 
 import httpx2
 import pytest
+from genie_chat import FakeModel, count_orders, get_event, get_names, get_text, use
 from langchain_core.exceptions import ModelInvalidRequestError, ModelRateLimitError
 from langchain_core.messages import AIMessage, ToolMessage
-from langgraph.checkpoint.memory import InMemorySaver
-from sqlalchemy import func, select, update
+from sqlalchemy import select, update
 
 from app import cart
-from app.db import get_db
-from app.genie import llm
 from app.genie.graph import build_graph
-from app.genie.llm import Models, get_models
+from app.genie.llm import Models
 from app.genie.memory import open_saver
 from app.genie.prompt import Profile
 from app.genie.record import TurnRecord
 from app.genie.turn import run_turn
 from app.genie.twiggy import Twiggy
-from app.main import app
-from app.models import Confirmation, Dish, Order, Restaurant, get_now
-from app.routes.chat import get_graph
+from app.models import Confirmation, Dish, Restaurant, get_now
 from app.security import create_token
 
-
-class FakeModel:
-    def __init__(self, *answers):
-        self.answers = list(answers)
-        self.offered = []
-        self.prompts = []
-
-    def bind_tools(self, tools):
-        self.offered.append({tool["name"] for tool in tools})
-        return self
-
-    async def ainvoke(self, messages):
-        self.prompts.append(messages)
-        answer = self.answers.pop(0)
-        if isinstance(answer, Exception):
-            raise answer
-        if callable(answer):
-            return await answer()
-        return AIMessage(answer) if isinstance(answer, str) else answer
-
-
-def use(*calls):
-    tool_calls = [{"name": name, "args": args, "id": uuid4().hex} for name, args in calls]
-    return AIMessage("", tool_calls=tool_calls)
-
-
-@pytest.fixture(autouse=True)
-def genie(url, mcp_uses_test_db, db, monkeypatch):
-    monkeypatch.setattr("app.config.MCP_URL", url)
-    monkeypatch.setattr(llm, "RETRY_DELAYS", (0, 0))
-    graph = build_graph(InMemorySaver())
-    app.dependency_overrides[get_db] = lambda: db
-    app.dependency_overrides[get_graph] = lambda: graph
-    yield graph
-    app.dependency_overrides.clear()
-
-
-@pytest.fixture
-def start_chat(url):
-    def start(user, *answers, conversation_id="c1"):
-        model = FakeModel(*answers)
-        headers = {"Authorization": f"Bearer {create_token(user.id)}"}
-
-        def send(message, shown=None):
-            app.dependency_overrides[get_models] = lambda: Models([model])
-            body = {"conversation_id": conversation_id, "message": message}
-            if shown:
-                names = ("confirmation_id", "confirmations_received")
-                body["shown_preview"] = {name: shown[name] for name in names}
-            address = url.replace("/mcp", "/api/chat")
-            reply = httpx2.post(address, json=body, headers=headers, timeout=60)
-            assert reply.status_code == 200, reply.text
-            assert reply.headers["content-type"].startswith("text/event-stream")
-            events = read_stream(reply.text)
-            assert events[-1][0] == "done"
-            return events
-
-        send.model = model
-        return send
-
-    return start
-
-
-def read_stream(text):
-    events = []
-    for block in text.strip().split("\n\n"):
-        name, data = block.split("\n")
-        events.append((name.removeprefix("event: "), json.loads(data.removeprefix("data: "))))
-    return events
-
-
-def get_names(events):
-    return [name for name, _ in events]
-
-
-def get_event(events, wanted):
-    return next(data for name, data in events if name == wanted)
-
-
-def get_text(events):
-    return "".join(data["text"] for name, data in events if name == "text_delta")
-
-
-def count_orders(db, user):
-    return db.scalar(select(func.count()).select_from(Order).where(Order.user_id == user.id))
+pytestmark = pytest.mark.usefixtures("genie")
 
 
 def find_dish(db, *where):
@@ -125,7 +37,8 @@ def add_and_preview(dish, quantity=1, **preview):
 
 def test_act_then_yes(db, make_user, menu, start_chat):
     user, dish = make_user(), menu[0]
-    search = use(("search_restaurants", {"query": dish.name, "max_price": 900}))
+    wanted = {"query": dish.name, "restaurant_id": dish.restaurant_id}
+    search = use(("search_restaurants", wanted))
     send = start_chat(user, search, add_and_preview(dish, budget=900))
     events = send(f"{dish.name} under 900")
     assert get_names(events) == [
@@ -240,7 +153,7 @@ def test_a_preview_that_stopped_being_valid(db, make_user, menu, start_chat, pro
 def test_clarify_ends_the_turn(make_user, start_chat):
     question = {"question": "What are you in the mood for?", "options": ["Dosa", "Biryani"]}
     send = start_chat(make_user(), use(("ask_user", question), ("view_cart", {})), "Dosa it is.")
-    events = send("something nice")
+    events = send("the usual, please")
     assert events[0] == ("clarify", question)
     assert get_names(events) == ["clarify", "done"]
     assert get_names(send("Dosa")) == ["text_delta", "done"]
@@ -261,7 +174,8 @@ def test_a_refusal_is_explained_and_never_retried(db, make_user, start_chat):
     add = ("add_to_cart", {"dish_id": dish.id})
     again = ("add_to_cart", {"dish_id": dish.id, "quantity": 2, "start_new_cart": True})
     search = use(("search_restaurants", {"cuisine": "South Indian"}))
-    send = start_chat(make_user(allergens=["peanut"]), use(add), use(again), search, "Not safe.")
+    user = make_user(allergens=["peanut"])
+    send = start_chat(user, use(add), use(again), search, "Not safe.", shown=[dish])
     events = send(f"add {dish.name}")
     ends = [data for name, data in events if name == "tool_end"]
     assert [end["ok"] for end in ends] == [False, True]
@@ -269,7 +183,7 @@ def test_a_refusal_is_explained_and_never_retried(db, make_user, start_chat):
     assert "already refused" in send.model.prompts[2][-1].text
     assert "cart" not in get_names(events)
     offered = get_event(events, "dishes")["dishes"]
-    assert 0 < len(offered) <= 8
+    assert 0 < len(offered) <= 5
     assert not any("peanut" in it["allergens"] for it in offered)
 
 
@@ -305,7 +219,8 @@ def test_chat_allergies_are_enforced_in_code(db, make_user, start_chat):
 def test_a_new_allergy_closes_the_preview_and_blocks_the_cart(db, make_user, start_chat):
     user = make_user()
     unsafe = find_dish(db, Dish.allergens.contains(["peanut"]))
-    send = start_chat(user, add_and_preview(unsafe), use(("preview_order", {})), "Remove it first.")
+    answers = [add_and_preview(unsafe), use(("preview_order", {})), "Remove it first."]
+    send = start_chat(user, *answers, shown=[unsafe])
     preview = get_event(send(unsafe.name), "preview")
     events = send("wait, I'm allergic to peanuts", preview)
     assert "preview_closed" in get_names(events) and "preview" not in get_names(events)
@@ -350,15 +265,17 @@ def test_place_order_is_never_offered_or_run(db, make_user, menu, start_chat):
 
 
 def test_the_model_sees_only_what_it_needs(db, make_user, menu, start_chat):
-    search = use(("search_restaurants", {}))
-    send = start_chat(make_user(), search, add_and_preview(menu[0]), "Mild. Say yes.")
-    events = send("the cheapest dish, is it spicy?")
+    dish = menu[0]
+    wanted = {"query": dish.name, "restaurant_id": dish.restaurant_id}
+    search = use(("search_restaurants", {}), ("search_restaurants", wanted))
+    send = start_chat(make_user(), search, add_and_preview(dish), "Mild. Say yes.")
+    events = send(f"{dish.name}, is it spicy?")
     assert get_text(events) == "Mild. Say yes."
     preview = get_event(events, "preview")
     seen = str(send.model.prompts[-1])
     assert preview["confirmation_id"] not in seen and "expires_at" not in seen
     result = next(it for it in send.model.prompts[1] if isinstance(it, ToolMessage))
-    assert len(json.loads(result.text)["dishes"]) == 8
+    assert len(json.loads(result.text)["dishes"]) == 5
 
 
 def test_model_failures(make_user, genie):
@@ -395,8 +312,8 @@ def test_model_failures(make_user, genie):
 
 def test_a_clean_preview_needs_no_second_opinion(db, make_user, menu, start_chat):
     dish = menu[-1]
-    send = start_chat(make_user(), add_and_preview(dish, 2, budget=dish.price * 2 - 1))
-    events = send("do plate sabse mehnga wala chahiye")
+    send = start_chat(make_user(), add_and_preview(dish, 2))
+    events = send(f"do plate sabse mehnga wala, budget {dish.price * 2 - 1}")
     text = get_text(events)
     assert len(send.model.prompts) == 1
     assert f"2 × {dish.name}" in text and f"{dish.price * 2:,}" in text
@@ -409,7 +326,7 @@ def test_a_second_search_is_explained_by_the_model(make_user, menu, start_chat):
     dish = menu[0]
     searches = [use(("search_restaurants", {"query": query})) for query in ("pizza", dish.name)]
     send = start_chat(make_user(), *searches, add_and_preview(dish), "No pizza, but this fits.")
-    assert get_text(send("pizza")) == "No pizza, but this fits."
+    assert get_text(send("pizza")).endswith('matches "pizza". No pizza, but this fits.')
 
 
 def test_usage_is_only_for_users_without_an_email(make_user, start_chat):
@@ -493,7 +410,7 @@ def test_postgres_memory_survives_a_cut_off_reply(make_user):
 
         model = FakeModel(use(("search_restaurants", {})), "Here.")
         events = run_turn(
-            build_graph(saver), Models([model]), profile, token, conversation_id, "show me food"
+            build_graph(saver), Models([model]), profile, token, conversation_id, "show me dosas"
         )
         return [event async for event in events]
 

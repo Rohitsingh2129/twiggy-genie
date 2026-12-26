@@ -3,12 +3,12 @@ export function KulfiArt() {
   return (
     <>
       <path d={coil} strokeWidth="19" />
-      <path className="stroke-turmeric" d={coil} strokeWidth="9" />
+      <path className="stroke-mango" d={coil} strokeWidth="9" />
       <g transform="rotate(16 146 90)">
-        <path className="fill-turmeric-wash" d="M136 138h15v48c0 8-15 8-15 0z" />
-        <path className="fill-leaf-wash" d="M108 138l12-98c4-32 42-32 46 0l12 98c1 9-71 9-70 0z" />
-        <path className="fill-rani" d="M120 40c4-32 42-32 46 0l3 24c-7 12-13 10-17 0-4 14-13 14-17 2-5 12-12 10-18-2z" />
-        <path className="stroke-leaf" strokeWidth="7" d="M128 92l4 5M154 88l-3 6M142 112l5 3M122 120l4-3M164 116l-3-4" />
+        <path className="fill-art-cream" d="M136 138h15v48c0 8-15 8-15 0z" />
+        <path className="fill-art-pale" d="M108 138l12-98c4-32 42-32 46 0l12 98c1 9-71 9-70 0z" />
+        <path className="fill-chilli" d="M120 40c4-32 42-32 46 0l3 24c-7 12-13 10-17 0-4 14-13 14-17 2-5 12-12 10-18-2z" />
+        <path className="stroke-veg" strokeWidth="7" d="M128 92l4 5M154 88l-3 6M142 112l5 3M122 120l4-3M164 116l-3-4" />
       </g>
     </>
   );

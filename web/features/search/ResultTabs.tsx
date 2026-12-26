@@ -28,7 +28,7 @@ export function ResultTabs({ active, counts, onOpen }: { active: Tab; counts: Re
           <button key={tab} ref={(button) => { buttons.current[tab] = button; }} type="button" role="tab" id={tabId(tab)}
             aria-selected={tab === active} aria-controls={PANEL_ID} tabIndex={tab === active ? 0 : -1}
             onClick={() => tab !== active && onOpen(tab)} onKeyDown={(event) => move(event, index)}
-            className="min-h-12 flex-1 border-b-4 border-transparent px-4 tabular hover:border-rule aria-selected:border-aubergine aria-selected:font-bold @2xl:min-w-44 @2xl:flex-none">
+            className="min-h-12 flex-1 border-b-4 border-transparent px-4 tabular hover:border-rule aria-selected:border-link aria-selected:font-bold @2xl:min-w-44 @2xl:flex-none">
             {LABEL[tab]}{count !== undefined && ` (${shortCount(tab, count)})`}
           </button>
         );

@@ -18,8 +18,8 @@ const at = (ms: number) => ({ "--at": `${ms}ms` }) as CSSProperties;
 export function ExampleRequest() {
   return (
     <figure className="max-w-xl">
-      <figcaption className="mb-1.5 text-aubergine-soft">Genie is Twiggy&apos;s ordering assistant. You type, for example</figcaption>
-      <blockquote className="rounded-sm border-2 border-aubergine bg-ticket px-4 py-3 text-xl leading-relaxed sm:text-2xl sm:leading-relaxed">
+      <figcaption className="mb-2 text-soft">Genie is Twiggy&apos;s ordering assistant. You type, for example</figcaption>
+      <blockquote className="rounded-card rounded-br-sm bg-bubble px-5 py-4 text-xl leading-relaxed text-on-brand sm:text-2xl sm:leading-relaxed">
         {PHRASES.map((phrase, index) => (
           <span key={phrase}>
             <span className={styles.mark} style={at(typedAt(index))}>
@@ -38,21 +38,21 @@ export function ExampleRequest() {
 export function ExampleTicket() {
   const total = 286 + 2 * 286;
   return (
-    <TicketPaper className="text-xl lg:px-8 lg:pt-12 lg:pb-14 lg:text-[1.75rem]">
-      <h2 className="border-b-2 border-aubergine pb-2 text-2xl lg:text-4xl">Example cart</h2>
+    <TicketPaper className="text-xl">
+      <h2 className="border-b border-edge pb-2 text-2xl">Example cart</h2>
       <ul className="py-1">
         <Printed as="li" at={typedAt(0)}><Item quantity={1} name="Masala dosa" price={286} /></Printed>
         <Printed as="li" at={typedAt(1)}><Item quantity={2} name="Idli sambar" price={2 * 286} /></Printed>
       </ul>
       <Printed at={typedAt(1)}>
-        <p className="flex justify-between border-y-2 border-aubergine py-2 text-2xl font-bold lg:text-4xl"><span>Total</span><span>{rupees(total)}</span></p>
+        <p className="flex justify-between border-y border-edge py-2 text-2xl font-bold"><span>Total</span><span>{rupees(total)}</span></p>
       </Printed>
-      <div className="grid gap-1 py-3 text-leaf-ink lg:gap-2 lg:py-6">
+      <div className="grid gap-1 py-3 text-veg">
         <Printed at={typedAt(2)}><Check>No peanut listed</Check></Printed>
         <Printed at={typedAt(3)}><Check>Within {rupees(1000)}</Check></Printed>
       </div>
       <Printed at={typedAt(3) + 250}>
-        <p className="bg-turmeric-wash px-3 py-2 leading-snug"><strong>Not ordered yet.</strong> Twiggy waits for your yes.</p>
+        <p className="bg-warn-wash px-3 py-2 leading-snug"><strong>Not ordered yet.</strong> Twiggy waits for your yes.</p>
       </Printed>
     </TicketPaper>
   );
@@ -64,7 +64,7 @@ function Printed({ at: ms, as: Tag = "div", children }: { at: number; as?: "div"
 
 function Item({ quantity, name, price }: { quantity: number; name: string; price: number }) {
   return (
-    <p className="flex gap-3 py-1 font-medium lg:py-2.5">
+    <p className="flex gap-3 py-1 font-medium">
       <span className="w-6">{quantity}</span><span className="flex-1">{name}</span><span>{rupees(price)}</span>
     </p>
   );

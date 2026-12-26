@@ -28,19 +28,19 @@ export function FilterBar({ search, onChange }: { search: Search; onChange: (cha
         ))}
         <div className="flex">
           <select ref={cuisineBox} aria-label="Cuisine" value={cuisine ?? ""} onChange={(event) => onChange({ cuisine: (event.target.value || null) as Cuisine | null })}
-            className={`min-h-11 rounded-sm border px-3 ${cuisine ? "rounded-r-none border-aubergine font-semibold" : "border-edge"} bg-ticket`}>
+            className={`min-h-11 rounded-sm border px-3 ${cuisine ? "rounded-r-none border-link font-semibold" : "border-edge"} bg-card`}>
             <option value="">Any cuisine</option>
             {CUISINES.map((it) => <option key={it}>{it}</option>)}
           </select>
           {cuisine && (
-            <button type="button" onClick={removeCuisine} aria-label={`Remove ${cuisine}`} className="flex size-11 items-center justify-center rounded-r-sm bg-aubergine text-white">
+            <button type="button" onClick={removeCuisine} aria-label={`Remove ${cuisine}`} className="flex size-11 items-center justify-center rounded-r-sm bg-brand text-on-brand">
               <Icon name="close" className="size-4" />
             </button>
           )}
         </div>
         {(cuisine || flags.length > 0) && <Button look="quiet" onClick={clear} className="px-2!">Clear all</Button>}
       </fieldset>
-      {notesOn(search).map((note) => <p key={note} className="text-[0.9375rem] text-aubergine-soft">{note}</p>)}
+      {notesOn(search).map((note) => <p key={note} className="text-[0.9375rem] text-soft">{note}</p>)}
     </div>
   );
 }

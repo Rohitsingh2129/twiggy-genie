@@ -24,8 +24,14 @@ class DishResult(BaseModel):
     conflicts: list[str]
 
 
+class OptionResult(DishResult):
+    reason: str
+
+
 class SearchResult(BaseModel):
-    dishes: list[DishResult]
+    dishes: list[OptionResult]
+    reason: str | None
+    closest: OptionResult | None
 
 
 class RestaurantResult(BaseModel):

@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { PreviewSlip } from "@/features/preview/PreviewSlip";
 import { rupees } from "@/lib/format";
 import type { Preview } from "@/lib/types";
-import { useCart } from "@/state/cart";
 import { useChat } from "@/state/chat";
 import type { Message } from "@/state/chat-reducer";
+import { useIsVoid } from "./use-is-void";
 
 interface PreviewPartProps {
   preview: Preview;
@@ -18,7 +18,7 @@ interface PreviewPartProps {
 export function PreviewPart({ preview, isNew, onSend }: PreviewPartProps) {
   const chat = useChat();
   if (preview !== chat.preview) {
-    return <p className="text-aubergine-soft">Preview for {rupees(preview.total)}, {whatHappened(chat.messages, preview)}.</p>;
+    return <p className="text-soft">Preview for {rupees(preview.total)}, {whatHappened(chat.messages, preview)}.</p>;
   }
   return <CurrentPreview preview={preview} isNew={isNew} onSend={onSend} />;
 }
@@ -50,19 +50,6 @@ function CurrentPreview({ preview, isNew, onSend }: PreviewPartProps) {
         onChange={() => { dismissPreview(); onSend("no"); }} />
     </div>
   );
-}
-
-/** Only decides when to scroll. The slip itself decides what can be placed. */
-function useIsVoid(preview: Preview): boolean {
-  const { previewProblem } = useChat();
-  const { cart } = useCart();
-  const [expired, setExpired] = useState<Preview | null>(null);
-  useEffect(() => {
-    // A little later than the slip's own clock, which ticks four times a second.
-    const timer = setTimeout(() => setExpired(preview), Date.parse(preview.expires_at) - Date.now() + 400);
-    return () => clearTimeout(timer);
-  }, [preview]);
-  return previewProblem !== null || expired === preview || (cart !== null && cart.version > preview.cart_version);
 }
 
 function isOnScreen(slip: HTMLElement | null): slip is HTMLElement {

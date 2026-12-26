@@ -47,7 +47,7 @@ export function ReorderButton({ orderId, label, describedBy }: { orderId: string
     <div className="grid content-center justify-items-start gap-2">
       <Button aria-disabled={isBusy} aria-describedby={describedBy} onClick={press}>{label}</Button>
       {skipped.length > 0 && (
-        <div role="alert" className="border-l-4 border-turmeric bg-turmeric-wash px-3 py-2 wrap-any">
+        <div role="alert" className="border-l-4 border-mango bg-warn-wash px-3 py-2 wrap-any">
           <p className="font-semibold">Left out of your cart</p>
           <ul>{skipped.map(({ name, reason }) => <li key={name}>{name}: {reason}</li>)}</ul>
           <Button look="quiet" className="px-0!" onClick={() => router.push("/checkout")}>Go to checkout</Button>

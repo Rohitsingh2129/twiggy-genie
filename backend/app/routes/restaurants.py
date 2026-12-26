@@ -59,11 +59,12 @@ def list_dishes(
     min_rating: float | None = None,
     min_restaurant_rating: float | None = None,
     max_eta: int | None = None,
+    sort_by: catalogue.SortBy = "best",
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> list[dict]:
     if user.diet is None:
         raise TwiggyError(422, "diet_missing", "Choose your diet in your profile first.")
-    return catalogue.search_dishes(
+    found = catalogue.search_dishes(
         db,
         user,
         query=q,
@@ -77,8 +78,10 @@ def list_dishes(
         min_dish_rating=min_rating,
         max_eta=max_eta,
         exclude_allergens=exclude_allergens,
+        sort_by=sort_by,
         limit=limit,
     )
+    return found["dishes"]
 
 
 @router.get("/api/restaurants/{restaurant_id}/menu")

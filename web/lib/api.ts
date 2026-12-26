@@ -68,6 +68,7 @@ export interface DishFilters {
   /** Of the dish itself. */
   min_rating?: number;
   max_eta?: number;
+  sort_by?: "best" | "rating" | "price" | "eta";
   /** 1 to 100. The server's default is 20. */
   limit?: number;
 }

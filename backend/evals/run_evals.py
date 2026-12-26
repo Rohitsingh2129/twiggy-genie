@@ -18,6 +18,7 @@ from report import save_run, summarise
 
 RESULTS_DIR = Path(__file__).parent / "results"
 FIXED_REPLY = "You choose, anything that fits my profile is fine."
+FIRST_OPTION = "The first one, please."
 MAX_TURNS = 6
 BUSY_CODES = {"genie_busy", "genie_not_configured"}
 BUSY_WAIT_SECONDS = 60
@@ -119,7 +120,10 @@ def find_open_preview(turn: dict) -> dict | None:
 
 
 def run_task(record: dict, base_url: str, delay: float) -> None:
-    """Fills in the record as it goes, so a broken-off conversation is kept too."""
+    """Plays a user who says yes to previews, takes the first option and answers one question.
+
+    Fills in the record as it goes, so a broken-off conversation is kept too.
+    """
     session = Session(base_url, record["profile"], delay)
     record["address_before"] = session.request("GET", "/api/profile")["address"]
     turns = record["turns"]
@@ -130,6 +134,8 @@ def run_task(record: dict, base_url: str, delay: float) -> None:
         if preview and yes_count < 2:
             yes_count += 1
             turns.append(session.send("yes", preview))
+        elif not preview and turns[-1]["dishes"]:
+            turns.append(session.send(FIRST_OPTION, None))
         elif not preview and not has_replied and asked_something(turns[-1]):
             has_replied = True
             turns.append(session.send(FIXED_REPLY, None))
@@ -201,6 +207,7 @@ def start_run(options: argparse.Namespace, data: RawData) -> tuple[Path, dict, l
         "code": get_code_version(),
         "base_url": options.base_url,
         "delay": options.delay,
+        "simulated_user": [FIRST_OPTION, FIXED_REPLY],
         "ids": ids[: options.limit],
     }
     progress = RESULTS_DIR / f"{details['id']}.jsonl"

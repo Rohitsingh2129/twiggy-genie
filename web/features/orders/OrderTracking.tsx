@@ -57,7 +57,7 @@ export function OrderTracking({ orderId }: { orderId: string }) {
 
   return (
     <div className="mx-auto max-w-6xl px-4 pt-2 pb-6 lg:px-8">
-      <Link href="/orders" className="inline-flex min-h-11 items-center gap-1 underline decoration-edge underline-offset-4 hover:decoration-aubergine">
+      <Link href="/orders" className="inline-flex min-h-11 items-center gap-1 underline decoration-edge underline-offset-4 hover:decoration-link">
         <Icon name="chevron" className="size-4 rotate-180" />All orders
       </Link>
       {order === null && (
@@ -78,7 +78,7 @@ export function OrderTracking({ orderId }: { orderId: string }) {
             : <Button look={cart?.items.length ? "plain" : "main"} onClick={() => void check()} aria-disabled={isChecking} className="mt-4">{isChecking ? "Checking" : "Check for updates"}</Button>)}
 
           <div className="mt-6 grid gap-6 @4xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-            <section aria-label="Order progress" className="min-w-0 self-start rounded-sm border border-rule bg-ticket p-4 @2xl:p-6">
+            <section aria-label="Order progress" className="min-w-0 self-start rounded-card border border-rule bg-card p-4 @2xl:p-6">
               <Tiffin order={order} />
             </section>
             <OrderDetails order={order}>

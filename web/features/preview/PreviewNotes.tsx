@@ -4,7 +4,7 @@ import { ButtonLink } from "@/components/ui/Button";
 import type { PreviewProblem, SafetyCheck } from "@/lib/types";
 import { WaitingButton } from "./WaitingButton";
 
-const NOTE = "my-3 grid gap-3 border-l-4 border-rani bg-rani-wash p-3 leading-snug wrap-any";
+const NOTE = "my-3 grid gap-3 border-l-4 border-chilli bg-danger-wash p-3 leading-snug wrap-any";
 
 /** Why a preview can no longer be placed, and the way on from there. A new
  *  preview is not the first choice when a newer one exists, or when the order may

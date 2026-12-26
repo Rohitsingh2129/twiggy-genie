@@ -3,7 +3,7 @@
 import { Icon } from "@/components/ui/Icon";
 
 const MAX = 50; // The contract allows 1 to 50.
-const STEP = "flex size-11 items-center justify-center border border-edge bg-ticket hover:border-aubergine aria-disabled:cursor-not-allowed aria-disabled:text-edge aria-disabled:hover:border-edge";
+const STEP = "flex size-11 items-center justify-center border border-edge bg-card hover:border-link aria-disabled:cursor-not-allowed aria-disabled:text-edge aria-disabled:hover:border-edge";
 
 interface QuantityStepperProps {
   name: string;

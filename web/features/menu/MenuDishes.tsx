@@ -10,9 +10,9 @@ export function MenuDishes({ groups }: { groups: DishGroup[] }) {
         <section key={id} id={id} aria-labelledby={`${id}-name`} className="min-w-0 scroll-mt-4 @max-3xl:scroll-mt-20">
           <div className="mb-2 flex items-baseline justify-between gap-4">
             <h2 id={`${id}-name`} tabIndex={-1} className="min-w-0 text-xl wrap-any">{name}</h2>
-            {dishes.length > 1 && <p className="whitespace-nowrap text-aubergine-soft">{plural(dishes.length, "choice")}</p>}
+            {dishes.length > 1 && <p className="whitespace-nowrap text-soft">{plural(dishes.length, "choice")}</p>}
           </div>
-          <ul className="rounded-sm border border-rule bg-ticket px-4">
+          <ul className="rounded-card border border-rule bg-card px-4">
             {dishes.map((dish) => <DishRow key={dish.id} dish={dish} action={<AddControl dish={dish} />} showRestaurant={false} />)}
           </ul>
         </section>

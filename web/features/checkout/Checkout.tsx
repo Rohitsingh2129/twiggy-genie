@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { GenieMark } from "@/components/brand/GenieLogo";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { ErrorNote, Skeleton } from "@/components/ui/States";
-import { dishCount } from "@/features/orders/order-words";
 import { PreviewSlip } from "@/features/preview/PreviewSlip";
 import { focusIfLost } from "@/lib/focus";
 import { rupees } from "@/lib/format";
-import type { Order } from "@/lib/types";
+import type { CartItem, Order } from "@/lib/types";
 import { useCart } from "@/state/cart";
 import { useCheckout } from "@/state/checkout";
 import { useGeniePanel } from "@/state/genie-panel";
@@ -99,12 +99,25 @@ export function Checkout({ onPlaced }: { onPlaced: (order: Order) => void }) {
                 <PreviewSlip preview={preview} problem={problem} madeBy="checkout" isWaiting={isBusy}
                   onPlace={() => void placeOrder()} onRenew={renew}
                   onChange={failed.length ? () => goTo(itemsHeading.current) : undefined}
-                  items={<p className="border-b border-dashed border-rule py-2 empty:hidden">{isCurrent && dishCount(preview.items)}</p>} />
+                  items={<>{isCurrent && <DishNames items={preview.items} />}</>} />
               )}
           </div>
         </div>
       )}
     </>
+  );
+}
+
+/** The dishes beside the slip have the prices and can be changed. */
+function DishNames({ items }: { items: CartItem[] }) {
+  return (
+    <ul className="border-b border-dashed border-rule py-2">
+      {items.map(({ dish_id, name, quantity, person }) => (
+        <li key={`${dish_id} ${person?.id ?? ""}`} className="grid grid-cols-[2.25rem_1fr] gap-x-1 py-0.5">
+          <span className="font-bold">{quantity} ×</span><span className="wrap-any">{name}{person && `, for ${person.name}`}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -115,7 +128,7 @@ function EmptyCart() {
       <p>Add a dish and you can check your order here.</p>
       <div className="flex flex-wrap gap-3">
         <ButtonLink href="/home" look="main">Browse food</ButtonLink>
-        <Button onClick={() => open()}>Ask Genie</Button>
+        <Button onClick={() => open()}><GenieMark className="-ml-1 size-6" />Ask Genie</Button>
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { Icon } from "@/components/ui/Icon";
+import { GenieMark } from "@/components/brand/GenieLogo";
 import { useGeniePanel } from "@/state/genie-panel";
 
 const STARTERS = [
@@ -12,18 +12,19 @@ const STARTERS = [
 export function AskGenieCard() {
   const { open } = useGeniePanel();
   return (
-    <section aria-labelledby="ask-genie" className="mt-8 rounded-sm border border-rule bg-ticket p-4">
-      <h2 id="ask-genie" className="text-xl">Can&apos;t decide? Ask Genie</h2>
-      <p className="mt-1">Pick a start and finish it in your own words.</p>
-      <ul className="mt-3 flex flex-wrap gap-2">
-        {STARTERS.map((starter) => (
-          <li key={starter}>
-            <button type="button" onClick={() => open(starter)} className="inline-flex min-h-11 items-center gap-2 rounded-sm border border-edge px-3 py-2 text-left leading-tight hover:border-aubergine">
-              <Icon name="chat" className="size-4" />{starter}
-            </button>
-          </li>
-        ))}
-      </ul>
+    <section aria-labelledby="ask-genie" data-look="genie" className="mt-10 flex flex-col gap-x-6 gap-y-4 rounded-card border border-rule p-5 @2xl:flex-row @2xl:p-6">
+      <GenieMark className="size-12 @2xl:size-14" />
+      <div className="min-w-0">
+        <h2 id="ask-genie" className="text-2xl">Can&apos;t decide? Ask Genie</h2>
+        <p className="mt-1 text-soft">Pick a start and finish it in your own words.</p>
+        <ul className="mt-4 flex flex-wrap gap-2">
+          {STARTERS.map((starter) => (
+            <li key={starter}>
+              <button type="button" onClick={() => open(starter)} className="inline-flex min-h-11 items-center rounded-sm border border-edge bg-card px-4 py-2 text-left leading-tight hover:border-link">{starter}</button>
+            </li>
+          ))}
+        </ul>
+      </div>
     </section>
   );
 }
