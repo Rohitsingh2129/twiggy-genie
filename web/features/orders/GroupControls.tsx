@@ -9,7 +9,7 @@ import { useNotices } from "@/state/notices";
 import { OpenGroup } from "./OpenGroup";
 import { ShareLink } from "./ShareLink";
 
-/** Group ordering for the host. Without `restaurantId` it sits on the ticket.
+/** Group ordering for the host. Without `restaurantId` it sits in the cart column.
  *  With it, it sits on that restaurant's menu page. */
 export function GroupControls({ restaurantId }: { restaurantId?: string }) {
   const { cart } = useCart();
@@ -19,7 +19,7 @@ export function GroupControls({ restaurantId }: { restaurantId?: string }) {
   if (!cart) return null;
 
   const target = restaurantId ?? cart.restaurant_id;
-  // One ticket holds one restaurant, so other menus can't join this group.
+  // One cart holds one restaurant, so other menus can't join this group.
   const isElsewhere = cart.restaurant_id !== null && cart.restaurant_id !== target;
   if (!target || isElsewhere) return null;
 

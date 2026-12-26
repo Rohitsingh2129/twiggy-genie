@@ -1,7 +1,6 @@
-import { CuisineArt } from "@/features/browse/CuisineArt";
+import { CuisineArt } from "@/components/cuisine/CuisineArt";
 import { CUISINES } from "@/lib/types";
 
-/** The eight kinds of cooking on Twiggy. */
 export function CuisineBand() {
   return (
     <section aria-labelledby="cuisines" className="bg-ticket">

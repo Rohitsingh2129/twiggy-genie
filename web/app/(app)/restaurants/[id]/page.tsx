@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { RestaurantMenu } from "@/features/browse/RestaurantMenu";
+import { RestaurantMenu } from "@/features/menu/RestaurantMenu";
 import { GroupControls } from "@/features/orders/GroupControls";
 import { isOn } from "@/lib/features";
 

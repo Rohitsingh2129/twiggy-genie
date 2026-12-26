@@ -386,10 +386,13 @@ def test_order_routes(db, shopper, make_user, sign_in, menu):
     assert mine("POST", f"/api/orders/{second['id']}/cancel").json()["status"] == "CANCELLED"
 
 
-def test_no_route_places_an_order():
+def test_only_checkout_places_an_order():
     paths = app.openapi()["paths"]
     assert "post" not in paths["/api/orders"]
-    assert not any("preview" in path or "place" in path for path in paths)
+    assert {path for path in paths if "preview" in path or "place" in path} == {
+        "/api/checkout/preview",
+        "/api/checkout/place",
+    }
 
 
 def test_rupees():

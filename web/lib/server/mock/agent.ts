@@ -1,6 +1,7 @@
-import { rupees } from "@/lib/format";
+import { askAgain, rupees } from "@/lib/format";
 import type { ChatEvent, Dish, ShownPreview } from "@/lib/types";
-import { addToCart, buildPreview, EXTRA_CONFIRMATION_ABOVE, setQuantity, toCart } from "./cart";
+import { addToCart, buildPreview, setQuantity, toCart } from "./cart";
+import { PREVIEW_SECONDS } from "./checkout";
 import { findRestaurant } from "./data";
 import { Failure } from "./failure";
 import { listOrders, placeOrder } from "./orders";
@@ -12,7 +13,6 @@ import { isSpecific, normalise, understand, type Wanted } from "./understand";
  *  same events and keeps the same promise: no order without a confirmed preview. */
 type Events = AsyncGenerator<ChatEvent>;
 
-const PREVIEW_SECONDS = 300;
 const QUICK_PREVIEW_SECONDS = 8;
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -38,16 +38,16 @@ async function* tool<T>(name: string, input: unknown, run: () => { summary: stri
 const brief = (dishes: Dish[]) => dishes.map(({ id, name, restaurant_name, price }) => ({ id, name, restaurant_name, price }));
 
 async function* preview(account: Account, seconds: number): Events {
-  if (!account.cart.lines.length) return yield* say("Your ticket is empty, so there's nothing to preview yet. Tell me what you'd like to eat.");
+  if (!account.cart.lines.length) return yield* say("Your cart is empty, so there's nothing to preview yet. Tell me what you'd like to eat.");
   if (!account.profile.address) return yield* say("I need a delivery address first. Add one in your profile, then ask me again.");
   const built = yield* tool("preview_order", { cart_version: account.cart.version }, () => {
     const value = buildPreview(account, seconds);
-    return { value, summary: `Checked the ticket, total ${rupees(value.total)}`, output: { total: value.total, checks: value.checks } };
+    return { value, summary: `Checked the cart, total ${rupees(value.total)}`, output: { total: value.total, checks: value.checks } };
   });
   yield { type: "preview", ...built };
   const failed = built.checks.find((check) => check.status === "fail");
   yield* say(failed
-    ? `I can't place this one: ${failed.detail}. Change the ticket and I'll check again.`
+    ? `I can't place this one: ${failed.detail}. Change the cart and I'll check again.`
     : "Here's your order to check. Nothing is placed until you say yes.");
 }
 
@@ -55,11 +55,11 @@ async function* confirm(account: Account, shown: ShownPreview | undefined, signa
   const { preview: current } = account;
   // A yes counts only for the exact preview and step the user was looking at.
   const isShown = current?.confirmation_id === shown?.confirmation_id && current?.confirmations_received === shown?.confirmations_received;
-  if (!current || !isShown) return yield* say("There's no order waiting for a yes. Ask me to preview your ticket first.");
+  if (!current || !isShown) return yield* say("There's no order waiting for a yes. Ask me to preview your cart first.");
   const isExpired = Date.parse(current.expires_at) < Date.now();
   if (isExpired || current.cart_version !== account.cart.version) {
     account.preview = null;
-    yield { type: "error", code: isExpired ? "preview_expired" : "preview_void", message: isExpired ? "That preview ran out of time, so nothing was ordered." : "Your ticket changed after that preview, so nothing was ordered." };
+    yield { type: "error", code: isExpired ? "preview_expired" : "preview_void", message: isExpired ? "That preview ran out of time, so nothing was ordered." : "Your cart changed after that preview, so nothing was ordered." };
     return;
   }
   if (current.checks.some((check) => check.status === "fail")) return yield* say("A safety check failed, so I can't place this order.");
@@ -67,8 +67,7 @@ async function* confirm(account: Account, shown: ShownPreview | undefined, signa
     // A new id, so only a yes to this second question can place the order.
     const again = buildPreview(account, PREVIEW_SECONDS, 1);
     yield { type: "preview", ...again };
-    const why = again.extra_reasons.map((reason) => (reason === "large_order" ? `above ${rupees(EXTRA_CONFIRMATION_ABOVE)}` : "over your budget")).join(" and ");
-    return yield* say(`This order is ${why}. Say yes once more to place the ${rupees(again.total)} order.`);
+    return yield* say(askAgain(again));
   }
   const order = yield* tool("place_order", { confirmation_id: current.confirmation_id }, () => {
     // The user pressed Stop or lost the connection, so they can't see the result.
@@ -91,9 +90,9 @@ async function* addDish(account: Account, dish: Dish, quantity: number): Events 
       return { value: failure.message, ok: false, summary: `Couldn't add ${dish.name}`, output: { code: failure.code, message: failure.message } };
     }
   });
-  if (error) return yield* say(`${error} Finish or clear your ticket first.`);
+  if (error) return yield* say(`${error} Finish or clear your cart first.`);
   yield { type: "cart", cart: toCart(account) };
-  yield* say(`${quantity} × ${dish.name} from ${dish.restaurant_name} is on your ticket.`);
+  yield* say(`${quantity} × ${dish.name} from ${dish.restaurant_name} is on your cart.`);
 }
 
 async function* search(account: Account, wanted: Wanted, message: string): Events {
@@ -164,7 +163,7 @@ async function* respond(account: Account, chat: Conversation, { message, shown, 
   if (NO.test(text) && account.preview) {
     yield { type: "preview_closed", confirmation_id: account.preview.confirmation_id };
     account.preview = null;
-    return yield* say("Okay, nothing was ordered. Your ticket is still here.");
+    return yield* say("Okay, nothing was ordered. Your cart is still here.");
   }
   if (/quick preview/.test(text)) return yield* preview(account, QUICK_PREVIEW_SECONDS);
   if (/preview|checkout|check out|place (my|the) order/.test(text)) return yield* preview(account, PREVIEW_SECONDS);

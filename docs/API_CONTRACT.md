@@ -9,7 +9,7 @@ The web app is built against this file. `web/lib/types.ts` has the same shapes i
 - Bodies are JSON in UTF-8. Prices are whole rupees. Times are ISO 8601 in UTC, except opening hours (`"18:00"`, local time).
 - Ids look like `R001` (restaurant) and `D0001` (dish). Names repeat, so always use the id.
 - **Never return restaurant descriptions**, in any endpoint, tool input or tool output. Some contain prompt injections.
-- Orders are placed only by the agent, through chat. There is no place-order endpoint.
+- An order can be placed in two ways: by the user at checkout, or by Genie in the chat after a yes. Both use the same preview and the same rules. Nothing else places an order.
 
 ### Errors
 
@@ -60,12 +60,13 @@ Changing `city` empties the cart and closes any open group, because those dishes
 
 ## Restaurants
 
-`GET /api/restaurants?q&city&cuisine&veg&max_price&min_rating&max_eta` returns a list of restaurants. Every filter is optional.
+`GET /api/restaurants?q&city&cuisine&veg&jain&max_price&max_spice&min_rating&max_eta&open_now` returns a list of restaurants. Every filter is optional.
 
 - `q` matches restaurant and dish names. `city` defaults to the profile city.
 - `veg=true` keeps restaurants where at least 80% of dishes are veg.
 - `max_price` keeps restaurants with at least one dish at or below that price.
-- Closed restaurants are included and come last.
+- `jain=true` keeps restaurants with at least one Jain dish, and `max_spice` those with at least one dish that mild.
+- Closed restaurants are included and come last. `open_now=true` leaves them out.
 
 ```json
 [{
@@ -88,6 +89,25 @@ Changing `city` empties the cart and closes any open group, because those dishes
 - `available` is false when the restaurant is closed or outside the user's city.
 - `eta_minutes` is measured from the user. For a restaurant in another city, it is measured from that city's centre.
 - `conflicts` lists clashes with the user's profile in plain words, such as `"Contains peanut"`. The app shows them and hides the add button. It never works them out itself.
+
+## Dishes
+
+`GET /api/dishes` returns a list of dishes in the same shape, best match first and then best rated. It holds only dishes this user can order now: from open restaurants in the profile city, without anything that clashes with the profile. So `available` is always true and `conflicts` is always empty. No filter can relax that.
+
+| Query | Keeps dishes |
+|---|---|
+| `q` | where every word is in the dish, restaurant or cuisine name |
+| `cuisine` | from restaurants of that cuisine |
+| `veg=true`, `jain=true` | that are veg, or Jain |
+| `max_price` | at or below that price |
+| `min_spice`, `max_spice` | within those spice levels, 0 to 5 |
+| `min_rating` | with at least that rating of their own |
+| `min_restaurant_rating` | from restaurants with at least that rating |
+| `max_eta` | that arrive within that many minutes |
+| `exclude_allergens` | without that allergen. Repeat it for more. An unknown one is refused (422 `bad_allergens`) |
+| `limit` | the first 1 to 100. The default is 20 |
+
+Without a saved diet the answer is 422 `diet_missing`.
 
 ## Cart
 
@@ -143,6 +163,21 @@ Every cart call returns the whole cart.
 Status moves through `PLACED`, `ACCEPTED`, `PREPARING`, `OUT_FOR_DELIVERY`, `DELIVERED`, or ends in `CANCELLED`. `items` has the same shape as in the cart. Another user's order returns 404 `not_found`. Cancelling works only while the order is `PLACED` or `ACCEPTED`. `confirmation_id` is the preview the order came from, or `null` for older orders. The app needs it to find out what happened after a dropped connection.
 
 The events stream sends `order` with `{order, placed: false}` straight away and again on each status change, then `done` once the order is delivered or cancelled.
+
+## Checkout
+
+For users who order by themselves. The rules are the ones under "Preview and confirmation" below, and a preview has the same shape.
+
+| Call | Body | Returns |
+|---|---|---|
+| `POST /api/checkout/preview` | none | A preview |
+| `POST /api/checkout/place` | `{confirmation_id}` | `{status: "placed", order}` or `{status: "needs_confirmation", message, preview}` |
+
+- Only one preview per user is valid. A new one, from checkout or from Genie, cancels the one before, and placing the old one returns 409 `preview_used`. The app shows the older one as out of date.
+- `needs_confirmation` means nothing was ordered yet, because the order is above ₹2,000 or over budget. `message` is the question to show, in the same words Genie uses. The new preview has a new `confirmation_id`, and only that one can place the order.
+- Preview refusals: 409 `cart_empty`, 422 `address_missing`, 422 `conflict`, 409 `restaurant_closed`, 409 `outside_city`.
+- Place refusals: 404 `preview_not_found` (also for another user's id), 409 `preview_used`, `preview_expired`, `preview_void` (the cart changed) and `preview_price_changed`. Nothing is ordered.
+- If the reply to `place` is lost, look for the `confirmation_id` in `GET /api/orders`.
 
 ## Chat
 
@@ -205,7 +240,9 @@ A preview is valid for 5 minutes. Its ETA is the travel time plus the slowest di
 - `extra_reasons` says why a second yes is needed: `large_order` (above ₹2,000), `over_budget`, or both. `requires_extra_confirmation` is true when there is at least one.
 - `alternatives` is filled only when the order is over budget. It holds up to three safe dishes from the same restaurant. Each one replaces one cart line, at the same quantity, and brings the total within budget. The list is empty when nothing does.
 
-1. The user presses "Place order", and the app sends the chat message `yes`.
+These are the steps in the chat. At checkout, `place` does steps 2, 6 and 7 in the same way.
+
+1. The user presses "Place order" under Genie's preview, and the app sends the chat message `yes`.
 2. The backend checks its own stored preview. It must be unexpired, `cart_version` must equal the cart's current version, and no check may be `fail`. Never rely on the app for this.
 3. A yes counts only if `shown_preview` matches the stored preview in both fields. Without this, a user who pressed Stop could skip the second question. If it doesn't match, order nothing and say that no order is waiting for a yes.
 4. Only a plain yes confirms. "Yes but make it 3" is a new request.

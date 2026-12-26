@@ -24,7 +24,7 @@ export function UsualOrders() {
                 <p className="text-aubergine-soft wrap-any">{order.restaurant_name}, <span className="tabular">{rupees(order.total)}</span>, ordered {plural(order.times_ordered, "time")}</p>
               </div>
               {order.available
-                ? <ReorderButton orderId={order.order_id} label="Add to ticket" describedBy={id} />
+                ? <ReorderButton orderId={order.order_id} label="Add to cart" describedBy={id} />
                 : <p className="text-aubergine-soft">Closed right now</p>}
             </li>
           );

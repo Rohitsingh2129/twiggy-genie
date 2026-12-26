@@ -1,50 +1,48 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { api, messageOf } from "@/lib/api";
+import { usePathname } from "next/navigation";
+import { cartInWords } from "@/lib/format";
 import { isOn } from "@/lib/features";
-import { useNotices } from "@/state/notices";
+import { useCart } from "@/state/cart";
+import { useGeniePanel } from "@/state/genie-panel";
+import { useProfile } from "@/state/profile";
+import { HeaderSearch } from "./HeaderSearch";
 import { Icon } from "./ui/Icon";
 
-const LINKS = [
-  { href: "/chat", label: "Chat" },
-  { href: "/restaurants", label: "Restaurants" },
-  { href: "/orders", label: "Orders" },
-  { href: "/profile", label: "Profile" },
-  ...(isOn("attackReport") ? [{ href: "/safety-tests", label: "Safety tests" }] : []),
-];
-const LINK = "flex min-h-11 items-center px-3 decoration-turmeric decoration-4 underline-offset-8 hover:underline aria-[current=page]:font-bold aria-[current=page]:underline";
+const ITEM = "flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-sm px-1.5 lg:px-2.5 decoration-turmeric decoration-4 underline-offset-8 hover:underline aria-[current=page]:font-bold aria-[current=page]:underline";
+const WIDE_ONLY = "hidden lg:flex";
 
 export function AppHeader({ badge }: { badge: ReactNode }) {
-  const [isOpen, setOpen] = useState(false);
   const pathname = usePathname();
-  const router = useRouter();
-  const { notify } = useNotices();
-
-  const logOut = async () => {
-    try {
-      await api.logOut();
-      router.push("/login");
-    } catch (error) { notify(messageOf(error)); }
-  };
+  const { profile } = useProfile();
+  const { cart } = useCart();
+  const genie = useGeniePanel();
+  const isChatPage = pathname === "/chat";
+  const current = (href: string) => (pathname.startsWith(href) ? "page" as const : undefined);
+  const showsSearch = pathname === "/home" || pathname === "/search";
 
   return (
-    <header className="relative z-30 flex shrink-0 flex-wrap items-center gap-x-2 border-b border-rule bg-steel px-4 lg:px-6">
-      <Link href="/chat" className="type-wide mr-auto flex min-h-14 items-center text-2xl font-extrabold lg:mr-6">Twiggy</Link>
-      <div className="lg:order-3">{badge}</div>
-      <button type="button" aria-expanded={isOpen} aria-controls="main-menu" onClick={() => setOpen(!isOpen)} className="flex min-h-11 min-w-11 items-center justify-center lg:hidden">
-        <Icon name={isOpen ? "close" : "menu"} /><span className="sr-only">Menu</span>
-      </button>
-      <nav id="main-menu" aria-label="Main" className={`${isOpen ? "block" : "hidden"} w-full pb-3 lg:order-2 lg:mr-auto lg:block lg:w-auto lg:pb-0`}>
-        <ul className="lg:flex lg:items-center">
-          {LINKS.map(({ href, label }) => (
-            <li key={href}><Link href={href} onClick={() => setOpen(false)} aria-current={pathname.startsWith(href) ? "page" : undefined} className={LINK}>{label}</Link></li>
-          ))}
-          <li><button type="button" onClick={logOut} className={LINK}>Log out</button></li>
-        </ul>
-      </nav>
+    <header className="relative z-30 flex shrink-0 flex-wrap items-center gap-x-1 border-b border-rule bg-ticket px-4 lg:min-h-16 lg:flex-nowrap lg:px-6">
+      <Link href="/home" className="type-wide mr-1 flex min-h-14 items-center text-2xl font-extrabold">Twiggy</Link>
+      {profile && (
+        <Link href="/profile" aria-label={`Delivering in ${profile.city}. Change city`} className={`${ITEM} mr-auto min-w-0 text-aubergine-soft lg:mr-3`}><span className="truncate">{profile.city}</span></Link>
+      )}
+      <HeaderSearch className={`order-last w-full mb-3 lg:order-none lg:block lg:max-w-xl lg:flex-1 lg:mb-0 ${showsSearch ? "" : "hidden"} ${profile ? "" : "lg:ml-auto"}`} />
+      <div className="flex items-center gap-x-1 lg:ml-auto max-lg:ml-auto">
+        {badge}
+        <button type="button" aria-expanded={isChatPage ? undefined : genie.isOpen} onClick={() => (genie.isOpen ? genie.close() : genie.open())}
+          className="mx-1.5 hidden min-h-11 items-center gap-2 whitespace-nowrap rounded-sm border border-aubergine px-4 font-semibold hover:bg-steel lg:flex">
+          <Icon name="chat" />Ask Genie
+        </button>
+        {isOn("attackReport") && <Link href="/safety-tests" aria-current={current("/safety-tests")} className={`${ITEM} ${WIDE_ONLY}`}>Safety tests</Link>}
+        <Link href="/orders" aria-current={current("/orders")} className={`${ITEM} ${WIDE_ONLY}`}>Orders</Link>
+        <Link href="/profile" aria-current={current("/profile")} className={ITEM}>Profile</Link>
+        <Link href="/checkout" aria-current={current("/checkout")} className={`${ITEM} ${WIDE_ONLY} tabular`}>
+          <Icon name="bag" />{cart?.items.length ? <><span className="sr-only">Cart, </span>{cartInWords(cart)}</> : "Cart"}
+        </Link>
+      </div>
     </header>
   );
 }

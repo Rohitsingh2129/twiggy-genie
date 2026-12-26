@@ -2,9 +2,8 @@
 
 import { useRef, type ReactNode, type RefObject } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { focusMain } from "@/lib/focus-main";
 import { useChat } from "@/state/chat";
+import { useGeniePanel } from "@/state/genie-panel";
 import { useProfile } from "@/state/profile";
 import { Icon } from "./ui/Icon";
 
@@ -16,13 +15,12 @@ const SCENARIOS = [
   { label: "Dropped connection", message: "Show me a network error" },
 ];
 
-/** The "Demo data" button and the panel it opens. */
 function DemoMenu({ menu, children }: { menu: RefObject<HTMLDetailsElement | null>; children: ReactNode }) {
   return (
     <details ref={menu} className="group/demo relative" onKeyDown={(event) => { if (event.key === "Escape") event.currentTarget.open = false; }}>
       <summary className="flex min-h-11 cursor-pointer list-none items-center [&::-webkit-details-marker]:hidden">
         <span className="flex items-center gap-1 whitespace-nowrap rounded-sm bg-aubergine py-1 pr-1 pl-2 text-[0.9375rem] font-semibold leading-none text-white">
-          Demo data<Icon name="chevron" className="size-4 rotate-90 group-open/demo:-rotate-90" />
+          Demo<span className="max-sm:sr-only"> data</span><Icon name="chevron" className="size-4 rotate-90 group-open/demo:-rotate-90" />
         </span>
       </summary>
       <div className="absolute right-0 z-40 w-[min(20rem,calc(100vw-2rem))] rounded-sm bg-ticket p-4 shadow-xl max-sm:fixed max-sm:inset-x-4 max-sm:w-auto">{children}</div>
@@ -45,7 +43,7 @@ export function DemoTag() {
  *  `closed` names one closed restaurant in each city that has one. */
 export function DemoBadge({ closed }: { closed: Record<string, string> }) {
   const menu = useRef<HTMLDetailsElement>(null);
-  const router = useRouter();
+  const { open } = useGeniePanel();
   const { send, isStreaming } = useChat();
   const { profile } = useProfile();
   const closedName = profile && closed[profile.city];
@@ -53,9 +51,8 @@ export function DemoBadge({ closed }: { closed: Record<string, string> }) {
 
   const tryIt = (message: string) => {
     if (menu.current) menu.current.open = false;
-    router.push("/chat");
+    open();
     send(message);
-    focusMain();
   };
 
   return (

@@ -117,7 +117,7 @@ export interface SafetyCheck {
 /** Why an order needs a second yes. */
 export type ExtraReason = "large_order" | "over_budget";
 
-/** A dish that would bring the total within budget in place of one on the ticket. */
+/** A dish that would bring the total within budget in place of one in the cart. */
 export interface Alternative {
   dish_id: string;
   name: string;
@@ -150,6 +150,12 @@ export interface Preview {
   checks: SafetyCheck[];
 }
 
+/** Why a preview can't be used any more.
+ *  rejected: the server refused it. replaced: Genie or checkout made a newer one.
+ *  The others follow a reply that was cut off: checking whether the order went
+ *  through, not_placed, or unknown. */
+export type PreviewProblem = "rejected" | "replaced" | "checking" | "not_placed" | "unknown";
+
 export const ORDER_STEPS = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"] as const;
 export type OrderStep = (typeof ORDER_STEPS)[number];
 export type OrderStatus = OrderStep | "CANCELLED";
@@ -170,6 +176,12 @@ export interface Order {
   timeline: { status: OrderStatus; at: string }[];
   can_cancel: boolean;
 }
+
+/** The answer of POST /api/checkout/place. */
+export type PlaceResult =
+  | { status: "placed"; order: Order }
+  /** Nothing was ordered yet. `message` asks for a second yes to the new preview. */
+  | { status: "needs_confirmation"; message: string; preview: Preview };
 
 export interface ApiError {
   code: string;

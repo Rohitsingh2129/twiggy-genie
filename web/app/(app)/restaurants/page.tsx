@@ -1,8 +1,6 @@
-import type { Metadata } from "next";
-import { RestaurantSearch } from "@/features/browse/RestaurantSearch";
-
-export const metadata: Metadata = { title: "Restaurants" };
+import { redirect } from "next/navigation";
+import { searchHref } from "@/lib/search";
 
 export default function RestaurantsPage() {
-  return <RestaurantSearch />;
+  redirect(searchHref({ tab: "restaurants" }));
 }

@@ -1,7 +1,6 @@
 import { ALLERGEN_LABEL, DIET_LABEL, plural } from "@/lib/format";
 import type { CartItem, GroupMember, Order, OrderStatus } from "@/lib/types";
 
-/** The status as a sentence, for headings and announcements. */
 export const STATUS_SENTENCE: Record<OrderStatus, string> = {
   PLACED: "Waiting for the restaurant to accept",
   ACCEPTED: "The restaurant accepted your order",
@@ -22,6 +21,12 @@ export const timeOf = (order: Order, status: OrderStatus) =>
 
 export const itemsInWords = (items: Pick<CartItem, "name" | "quantity">[]) =>
   items.map((item) => `${item.quantity} × ${item.name}`).join(", ");
+
+/** For lists: the first two dishes, then how many more. */
+export function fewItems(items: Pick<CartItem, "name" | "quantity">[]): string {
+  const rest = items.length - 2;
+  return itemsInWords(items.slice(0, 2)) + (rest > 0 ? ` and ${rest} more` : "");
+}
 
 export const dishCount = (items: Pick<CartItem, "quantity">[]) =>
   plural(items.reduce((sum, item) => sum + item.quantity, 0), "dish", "dishes");

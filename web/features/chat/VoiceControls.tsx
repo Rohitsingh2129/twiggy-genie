@@ -18,9 +18,9 @@ interface VoiceInputProps {
 export function VoiceInput({ isListening, language, onLanguage, onStart, onFinish }: VoiceInputProps) {
   return (
     <>
-      <button type="button" onClick={isListening ? onFinish : onStart} className={`${TOGGLE} ${isListening ? ON : OFF}`}>
+      <button type="button" onClick={isListening ? onFinish : onStart} title={isListening ? "Stop listening" : "Speak"} className={`${TOGGLE} ${isListening ? ON : OFF}`}>
         <Icon name={isListening ? "stop" : "mic"} />
-        <span className="sr-only sm:not-sr-only">{isListening ? "Stop listening" : "Speak"}</span>
+        <span className="@max-lg:sr-only">{isListening ? "Stop listening" : "Speak"}</span>
       </button>
       <select aria-label="Language you speak" value={language} disabled={isListening} onChange={(event) => onLanguage(event.target.value as VoiceLanguage)}
         className="min-h-11 rounded-sm border border-edge bg-ticket px-2 disabled:opacity-55">
@@ -33,9 +33,9 @@ export function VoiceInput({ isListening, language, onLanguage, onStart, onFinis
 
 export function ReadAloudToggle({ isOn, onToggle }: { isOn: boolean; onToggle: () => void }) {
   return (
-    <button type="button" aria-pressed={isOn} onClick={onToggle} className={`${TOGGLE} ${isOn ? ON : OFF}`}>
+    <button type="button" aria-pressed={isOn} onClick={onToggle} title="Read replies aloud" className={`${TOGGLE} ${isOn ? ON : OFF}`}>
       <Icon name="speaker" />
-      <span className="sr-only sm:not-sr-only">Read replies aloud</span>
+      <span className="@max-lg:sr-only">Read replies aloud</span>
       {isOn && <Icon name="check" className="size-4" />}
     </button>
   );

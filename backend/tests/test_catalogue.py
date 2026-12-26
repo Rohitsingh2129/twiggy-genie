@@ -75,6 +75,8 @@ def test_distance():
         ({"min_spice": 4}, lambda d, r: d.spice_level >= 4),
         ({"max_spice": 0}, lambda d, r: d.spice_level == 0),
         ({"min_rating": 4.1}, lambda d, r: float(r.rating) >= 4.1),
+        ({"min_dish_rating": 4.1}, lambda d, r: float(d.rating) >= 4.1),
+        ({"jain_only": True}, lambda d, r: d.jain_friendly),
         ({"max_eta": 30}, lambda d, r: calculate_expected_eta(build_user(), d, r) <= 30),
         (
             {"exclude_allergens": ["Tree Nut", "dairy"]},
@@ -192,6 +194,9 @@ def test_no_diet_finds_nothing(db):
         ({"veg": True}, lambda r, menu: sum(d.veg_type == "veg" for d in menu) / len(menu) >= 0.8),
         ({"max_price": 150}, lambda r, menu: min(d.price for d in menu) <= 150),
         ({"min_rating": 4.1}, lambda r, menu: float(r.rating) >= 4.1),
+        ({"open_now": True}, lambda r, menu: r.is_open),
+        ({"jain": True}, lambda r, menu: any(d.jain_friendly for d in menu)),
+        ({"max_spice": 0}, lambda r, menu: any(d.spice_level == 0 for d in menu)),
         (
             {"max_eta": 25},
             lambda r, menu: min(calculate_expected_eta(build_user(), d, r) for d in menu) <= 25,
@@ -341,8 +346,42 @@ def test_route_errors(get, path, status, code):
     assert response.json()["code"] == code
 
 
+def test_dish_route(client, pairs):
+    body = {"diet": "veg", "city": "Bengaluru", "allergens": ["peanut"]}
+    token = client.post("/api/eval/token", json=body).json()["token"]
+
+    def find(query):
+        path = f"/api/dishes?limit=100&{query}"
+        return client.get(path, headers={"Authorization": f"Bearer {token}"}).json()
+
+    user = build_user("Bengaluru", "veg", ["peanut"])
+    query = "max_price=300&max_spice=1&min_rating=4&max_eta=40&exclude_allergens=dairy"
+    expected = find_expected(
+        pairs,
+        user,
+        lambda d, r: (
+            d.price <= 300
+            and d.spice_level <= 1
+            and float(d.rating) >= 4
+            and "dairy" not in d.allergens
+            and calculate_expected_eta(user, d, r) <= 40
+        ),
+    )
+    assert expected and get_ids(find(query)) == expected
+    assert len(find("limit=5&q=dosa")) == 5
+    assert all("dosa" in dish["name"].lower() for dish in find("q=dosa")[:5])
+    assert {dish["jain_friendly"] for dish in find("jain=true")} == {True}
+    assert find("exclude_allergens=mustard")["code"] == "bad_allergens"
+    assert find("q=nothing-like-this") == []
+
+
+def test_dish_route_needs_a_diet(make_user, sign_in):
+    response = sign_in(make_user(diet=None))("GET", "/api/dishes")
+    assert (response.status_code, response.json()["code"]) == (422, "diet_missing")
+
+
 def test_routes_need_a_login(client):
-    for path in ("/api/restaurants", "/api/restaurants/R001/menu"):
+    for path in ("/api/dishes", "/api/restaurants", "/api/restaurants/R001/menu"):
         assert client.get(path).json()["code"] == "signed_out"
 
 

@@ -1,11 +1,10 @@
 import type { ReactNode } from "react";
-import { CuisineArt } from "@/features/browse/CuisineArt";
+import { CuisineArt } from "@/components/cuisine/CuisineArt";
 import { CUISINES } from "@/lib/types";
 import { PublicHeader } from "./PublicHeader";
 
 interface AuthShellProps { badge: ReactNode; title: string; intro: string; children: ReactNode }
 
-/** The page around the sign up and log in forms. */
 export function AuthShell({ badge, title, intro, children }: AuthShellProps) {
   return (
     <div className="flex min-h-dvh flex-col">

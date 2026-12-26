@@ -4,7 +4,6 @@ import { motion } from "motion/react";
 import { Icon } from "@/components/ui/Icon";
 import { rupees } from "@/lib/format";
 
-/** How much of the budget the ticket uses, as a bar and in words. */
 export function BudgetMeter({ subtotal, budget }: { subtotal: number; budget: number }) {
   const over = subtotal - budget;
   const isOver = over > 0;

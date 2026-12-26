@@ -54,7 +54,7 @@ function UserMessage({ message }: { message: Message }) {
 /** Speaker on the left and words on the right, like a script. Phones stack them. */
 function Line({ speaker, className = "", children }: { speaker: ReactNode; className?: string; children: ReactNode }) {
   return (
-    <li className={`grid gap-x-4 sm:grid-cols-[4.5rem_minmax(0,1fr)] ${className}`}>
+    <li className={`grid gap-x-4 @2xl:grid-cols-[4.5rem_minmax(0,1fr)] ${className}`}>
       <p className="flex items-center gap-1.5 self-start text-aubergine-soft">{speaker}<span className="sr-only">:</span></p>
       <div className="grid min-w-0 gap-3">{children}</div>
     </li>

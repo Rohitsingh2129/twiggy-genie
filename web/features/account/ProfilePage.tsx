@@ -2,8 +2,10 @@
 
 import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
+import { LogOutButton } from "@/components/LogOutButton";
 import { ErrorNote, Skeleton } from "@/components/ui/States";
 import { useProfile } from "@/state/profile";
+import { readNext } from "./next-page";
 import { ProfileForm } from "./ProfileForm";
 
 export function ProfilePage() {
@@ -11,7 +13,8 @@ export function ProfilePage() {
 }
 
 function ProfileContent() {
-  const isWelcome = useSearchParams().get("welcome") === "1";
+  const params = useSearchParams();
+  const isWelcome = params.get("welcome") === "1";
   const { profile, error, reload } = useProfile();
 
   return (
@@ -24,7 +27,8 @@ function ProfileContent() {
       </p>
       {error && <div className="mt-6"><ErrorNote message={error} onRetry={reload} /></div>}
       {!profile && !error && <div className="mt-8"><Skeleton lines={8} label="Loading your profile" /></div>}
-      {profile && <ProfileForm saved={profile} isWelcome={isWelcome} />}
+      {profile && <ProfileForm saved={profile} isWelcome={isWelcome} next={isWelcome || params.has("next") ? readNext(params.get("next")) : null} />}
+      {!isWelcome && <div className="mt-10 border-t border-rule pt-6"><LogOutButton /></div>}
     </div>
   );
 }

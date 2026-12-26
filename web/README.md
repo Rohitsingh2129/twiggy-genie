@@ -1,6 +1,6 @@
 # Twiggy web app
 
-The web app for Twiggy, a food delivery service in six Indian cities. Its chat agent, Genie, orders through Twiggy's MCP tools: you chat, Genie calls tools, and a live kitchen ticket fills up. Nothing is ordered until you say yes.
+The web app for Twiggy, a food delivery service in six Indian cities. You can browse and order by yourself, or ask Genie, its chat agent, which orders through Twiggy's MCP tools. Both fill the same cart, so you can start one way and finish the other. Nothing is ordered until you say yes to a preview.
 
 Built with Next.js (App Router), TypeScript, Tailwind CSS and Motion.
 
@@ -37,14 +37,14 @@ The session cookie is always `Secure`. Chrome, Edge and Firefox accept that on `
 
 ## Demo mode
 
-With `MOCK=1` the route handlers answer from `../data/*.json` and a "Demo data" badge is always visible. Click the badge while logged in to try each situation. When logged out, it points to the demo account.
+With `MOCK=1` the route handlers answer from `../data/*.json` and a "Demo data" badge is always visible. Click the badge while logged in to try each situation. It opens Genie and sends the message for you. When logged out, it points to the demo account.
 
 | Situation | Message to send |
 |---|---|
 | Clarifying question | Something nice for dinner |
 | Allergen refusal | I want peanut chikki (with a peanut allergy saved) |
 | Order above ₹2,000 | Order 20 of your best dish for the office |
-| Expired preview | Show a quick preview (with something on the ticket) |
+| Expired preview | Show a quick preview (with something in the cart) |
 | Closed restaurant | Order from, then the name of a closed restaurant |
 | Dropped connection | Show me a network error, then retry |
 
@@ -61,23 +61,48 @@ browser  ->  app/api route handlers  ->  Python backend (or lib/server/mock)
 1. The browser calls only `/api/...` on the same origin, through `lib/api.ts`.
 2. `app/api/[...path]/route.ts` checks the call against a list of allowed paths.
 3. `lib/server/forward.ts` adds the token and forwards the call, or hands it to the demo server.
-4. Chat replies stream back as events. `state/chat-reducer.ts` turns each event into a piece of the conversation, and `state/cart.tsx` updates the ticket.
+4. Chat replies stream back as events. `state/chat-reducer.ts` turns each event into a piece of the conversation, and `state/cart.tsx` updates the cart.
 
 The full API is in [docs/API_CONTRACT.md](../docs/API_CONTRACT.md).
+
+### One cart, two ways to order
+
+- `state/cart.tsx` holds the one cart. Every Add button and every reply from Genie goes through it.
+- Checkout calls `POST /api/checkout/preview` and `/place`. Genie makes its previews with its own tools. The server keeps only the newest one valid.
+- `state/checkout.tsx` and `state/chat.tsx` tell each other about new previews, so the older one is shown as out of date.
+- Both show `features/preview/PreviewSlip`, with the same checks, countdown and second question.
+- Search and filters live in the address (`lib/search.ts`), so Back and shared links work.
+
+## Pages
+
+| Address | Page |
+|---|---|
+| `/` | Landing page: browse food or ask Genie |
+| `/home` | First page after login |
+| `/search` | Dishes and restaurants, with filters |
+| `/restaurants/[id]` | Menu |
+| `/checkout` | Preview, safety receipt and Place order |
+| `/chat` | Genie as a full page. Everywhere else it opens as a panel |
+| `/orders`, `/orders/[id]` | History and tracking |
+| `/profile` | Address, diet, allergens, budget and log out |
 
 ## Folders
 
 | Folder | Contents |
 |---|---|
 | `app/` | Pages and route handlers. Pages are thin and only place features. |
-| `components/` | Shared pieces: header, dish row, buttons, fields, ticket paper |
-| `features/chat` | Message stream, tool trace, composer, voice |
-| `features/ticket` | Live cart, preview, safety receipt, confirmation |
+| `components/` | App shell, header, bottom bar, dish row, Add button, fields, cuisine illustrations |
+| `features/home` | Home page |
+| `features/search` | Search results and filters |
+| `features/menu` | Restaurant menu |
+| `features/chat` | Genie: panel, message stream, tool steps, composer, voice |
+| `features/ticket` | The cart, printed as a kitchen ticket |
+| `features/checkout` | Checkout page |
+| `features/preview` | Preview slip, safety receipt and confirmation, used by checkout and Genie |
 | `features/account` | Landing, signup, login, profile |
-| `features/browse` | Restaurants, menus, cuisine illustrations |
 | `features/orders` | Tracking, history, reorder, group orders, suggestions |
 | `features/report` | Safety test results |
-| `state/` | React contexts: profile, cart, chat, notices, ticket sheet |
+| `state/` | React contexts: profile, cart, chat, checkout, Genie panel, search, notices |
 | `lib/` | Types, API client, stream reader, formatting, feature flags |
 | `lib/server/` | Cookies, forwarding and the demo server. Never sent to the browser. |
 
@@ -91,4 +116,4 @@ The full API is in [docs/API_CONTRACT.md](../docs/API_CONTRACT.md).
 - Restaurant, dish, tool and model text is always rendered as text. Lint blocks `dangerouslySetInnerHTML`.
 - Restaurant descriptions can hold prompt injections. The contract forbids sending them. As a safety net, Next.js removes the field from every JSON reply, and the stream reader removes it from chat events before anything uses them.
 - Safety checks come from the server. The browser only displays them.
-- A "yes" is sent with the id and step of the preview on the screen, and counts only if the server agrees. If a reply is cut off, the app checks the order list before it says what happened.
+- A "yes" to Genie is sent with the id and step of the preview on the screen, and counts only if the server agrees. If a reply is cut off, the app checks the order list before it says what happened.

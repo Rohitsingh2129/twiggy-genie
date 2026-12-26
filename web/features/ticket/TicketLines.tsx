@@ -21,7 +21,7 @@ function groupByPerson(items: CartItem[]): PersonGroup[] {
   return [...groups.values()];
 }
 
-/** The dishes on the ticket, split by person once a friend has added something. */
+/** The dishes in the cart, split by person once a friend has added something. */
 export function TicketLines({ items }: { items: CartItem[] }) {
   const fresh = useFreshKeys(items.map(lineKey));
   const isShared = items.some((item) => item.person !== null);

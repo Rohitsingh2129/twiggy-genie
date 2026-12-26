@@ -12,6 +12,7 @@ import { useNotices } from "@/state/notices";
 import { useProfile } from "@/state/profile";
 import { focusFirstError, withoutEdited, type FieldErrors } from "./form-help";
 import { AllergenChoice, DietChoice } from "./FoodNeeds";
+import type { NextPage } from "./next-page";
 
 type SaveState = "editing" | "saving" | "saved";
 
@@ -41,7 +42,7 @@ function readForm(form: HTMLFormElement, saved: Profile): { next: Profile; error
 }
 
 /** The browser holds the values, so whatever was typed survives an error. */
-export function ProfileForm({ saved, isWelcome }: { saved: Profile; isWelcome: boolean }) {
+export function ProfileForm({ saved, isWelcome, next: nextPage }: { saved: Profile; isWelcome: boolean; next: NextPage | null }) {
   const router = useRouter();
   const { save } = useProfile();
   const { announce } = useNotices();
@@ -67,7 +68,7 @@ export function ProfileForm({ saved, isWelcome }: { saved: Profile; isWelcome: b
       await save(next);
       setState("saved");
       announce("Profile saved.");
-      if (isWelcome) router.push("/chat");
+      if (nextPage) router.push(nextPage);
     } catch (error) {
       setProblem(messageOf(error));
       setState("editing");
@@ -82,7 +83,7 @@ export function ProfileForm({ saved, isWelcome }: { saved: Profile; isWelcome: b
           <TextField label="Email" type="email" readOnly value={saved.email} hint="You log in with this. It can't be changed." className="border-dashed bg-transparent" />
         </div>
         <TextField label="Address" name="address" autoComplete="street-address" maxLength={200} required defaultValue={saved.address} error={errors.address} hint="Flat, building, street and area." />
-        <SelectField label="City" name="city" defaultValue={saved.city} hint="You only see restaurants in this city. Changing it clears your ticket." className="sm:max-w-xs">
+        <SelectField label="City" name="city" defaultValue={saved.city} hint="You only see restaurants in this city. Changing it clears your cart." className="sm:max-w-xs">
           {CITIES.map((city) => <option key={city}>{city}</option>)}
         </SelectField>
       </Section>

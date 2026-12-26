@@ -7,10 +7,9 @@ import styles from "./hero.module.css";
 const START_MS = 300;
 const WORD_MS = 90;
 
-/** The parts of the request, in order. Each one prints a line on the ticket. */
 const PHRASES = ["One masala dosa", "two idli sambar", "nothing with peanut", "under ₹1,000"];
 const wordsBefore = (index: number) => PHRASES.slice(0, index).join(" ").split(" ").filter(Boolean).length;
-/** When a phrase has been typed, its underline and its ticket line appear. */
+/** When a phrase has been typed, its underline and its line in the cart appear. */
 const typedAt = (index: number) => START_MS + wordsBefore(index + 1) * WORD_MS;
 
 /** CSS animations, so the text is in the page even if no script runs. */
@@ -40,7 +39,7 @@ export function ExampleTicket() {
   const total = 286 + 2 * 286;
   return (
     <TicketPaper className="text-xl lg:px-8 lg:pt-12 lg:pb-14 lg:text-[1.75rem]">
-      <h2 className="border-b-2 border-aubergine pb-2 text-2xl lg:text-4xl">Example ticket</h2>
+      <h2 className="border-b-2 border-aubergine pb-2 text-2xl lg:text-4xl">Example cart</h2>
       <ul className="py-1">
         <Printed as="li" at={typedAt(0)}><Item quantity={1} name="Masala dosa" price={286} /></Printed>
         <Printed as="li" at={typedAt(1)}><Item quantity={2} name="Idli sambar" price={2 * 286} /></Printed>
@@ -53,7 +52,7 @@ export function ExampleTicket() {
         <Printed at={typedAt(3)}><Check>Within {rupees(1000)}</Check></Printed>
       </div>
       <Printed at={typedAt(3) + 250}>
-        <p className="bg-turmeric-wash px-3 py-2 leading-snug"><strong>Not ordered yet.</strong> Genie waits for your yes.</p>
+        <p className="bg-turmeric-wash px-3 py-2 leading-snug"><strong>Not ordered yet.</strong> Twiggy waits for your yes.</p>
       </Printed>
     </TicketPaper>
   );

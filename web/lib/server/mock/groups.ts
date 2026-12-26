@@ -43,7 +43,7 @@ export function createGroup(account: Account, restaurantId: string): GroupOrder 
   const cart = toCart(account);
   if (cart.group_code) throw new Failure(409, "group_open", "You already have a group order open.");
   if (cart.restaurant_id && cart.restaurant_id !== restaurantId) {
-    throw new Failure(409, "different_restaurant", `Your ticket has dishes from ${cart.restaurant_name}. Clear it first.`);
+    throw new Failure(409, "different_restaurant", `Your cart has dishes from ${cart.restaurant_name}. Clear it first.`);
   }
   const { name, diet, allergens } = account.profile;
   if (!diet) throw new Failure(422, "bad_diet", "Choose what you eat in your profile first.");

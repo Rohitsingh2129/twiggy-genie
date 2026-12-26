@@ -12,7 +12,7 @@ type ToolPart = Extract<Part, { kind: "tool" }>;
  *  Memoised because the reply around it renders again for every word. */
 export const ToolTrace = memo(function ToolTrace({ tool }: { tool: ToolPart }) {
   return (
-    <details className="group sm:first:-mt-2">
+    <details className="group @2xl:first:-mt-2">
       <summary className="flex min-h-11 list-none items-center gap-2 py-1.5 text-aubergine-soft hover:text-aubergine [&::-webkit-details-marker]:hidden">
         <StatusMark status={tool.status} />
         <span className="wrap-any">{sentence(tool)}</span>

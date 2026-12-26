@@ -5,15 +5,14 @@ const PROMISES = [
   },
   {
     title: "Nothing is ordered until you say yes",
-    text: "You see the items, the address, the arrival time and the total first. Say no, or say nothing, and no order is placed.",
+    text: "At checkout or with Genie, you see the items, the address, the arrival time and the total first. Until you confirm, no order is placed.",
   },
   {
-    title: "Above ₹2,000, Genie asks twice",
+    title: "Above ₹2,000, Twiggy asks twice",
     text: "A big order needs a second yes, so a slip of the thumb can't buy lunch for the whole office.",
   },
 ];
 
-/** The three rules that keep the person ordering in charge. */
 export function ControlSection() {
   return (
     <section aria-labelledby="control" className="border-t border-rule">

@@ -2,9 +2,11 @@
 
 **Twiggy** is a food delivery service for six Indian cities: accounts, restaurants, a cart, orders, a REST API and an MCP server.
 
+People order by themselves, with search, menus and checkout, or with Genie. Both use the same cart, so an order can start one way and finish the other.
+
 **Genie** is the chat agent inside Twiggy. It orders food only through Twiggy's MCP tools, and only after the user says yes to a preview.
 
-Diet, allergen, budget and confirmation rules are enforced by the server, not by the AI.
+Diet, allergen, budget and confirmation rules are enforced by the server, not by the AI. They are the same at checkout.
 
 | Folder | Contents |
 |---|---|
@@ -171,3 +173,4 @@ A `confirmation_id` works once, for 5 minutes, and only while the cart stays the
 - `POST /api/eval/token` gives a token to anyone, because the project brief requires it. Each token is a new test user, and can't reach anyone else's data.
 - Logging out doesn't cancel a token. It works until it expires, after 7 days.
 - An allergy mentioned in chat can't be taken back in that chat. Start a new chat instead.
+- An allergy mentioned only in chat isn't saved, so search, menus and checkout don't know about it. Add it to the profile to have it checked everywhere.

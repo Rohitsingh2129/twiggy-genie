@@ -64,7 +64,7 @@ export function addToCart(account: Account, dishId: string, { quantity, replace,
       throw new Failure(409, "group_restaurant", `This group order is for ${cart.restaurant_name} only.`);
     }
     if (!replace) {
-      throw new Failure(409, "different_restaurant", `Your ticket has dishes from ${cart.restaurant_name}. One order comes from one restaurant.`);
+      throw new Failure(409, "different_restaurant", `Your cart has dishes from ${cart.restaurant_name}. One order comes from one restaurant.`);
     }
     account.cart.lines = [];
   }
@@ -81,7 +81,7 @@ export function addToCart(account: Account, dishId: string, { quantity, replace,
 
 export function setQuantity(account: Account, dishId: string, personId: string | null, quantity: unknown): void {
   const line = account.cart.lines.find((it) => it.dish_id === dishId && samePerson(it, personId));
-  if (!line) throw new Failure(404, "not_in_cart", "That dish is no longer on your ticket.");
+  if (!line) throw new Failure(404, "not_in_cart", "That dish is no longer on your cart.");
   line.quantity = checkQuantity(quantity);
   account.cart.version++;
 }

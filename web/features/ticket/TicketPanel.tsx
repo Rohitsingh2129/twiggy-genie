@@ -1,17 +1,26 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { focusMain } from "@/lib/focus-main";
 import { Rail } from "./Rail";
-import { TicketContents } from "./TicketContents";
-import { useIsWide } from "./useIsWide";
+import { TicketEditor } from "./TicketEditor";
 
-/** Desktop: the ticket hangs beside the page and scrolls on its own. */
+/** The cart, hanging beside the page on desktop. It scrolls on its own, and it
+ *  is only there while the cart has dishes. */
 export function TicketPanel({ groupControls }: { groupControls: ReactNode }) {
-  const isWide = useIsWide();
+  const column = useRef<HTMLElement>(null);
+
+  // A layout effect cleans up before the column leaves the page, so it can still
+  // see that the focus was inside, for example on the last dish's Remove button.
+  useLayoutEffect(() => {
+    const element = column.current;
+    return () => { if (element?.contains(document.activeElement)) focusMain(); };
+  }, []);
+
   return (
-    <aside aria-label="Your ticket" className="hidden w-96 shrink-0 overflow-x-hidden overflow-y-auto border-l border-rule px-6 pb-8 lg:block">
+    <aside ref={column} aria-label="Your cart" data-ticket className="w-96 shrink-0 overflow-x-hidden overflow-y-auto border-l border-rule px-6 pb-8">
       <Rail />
-      {isWide !== false && <TicketContents groupControls={groupControls} />}
+      <TicketEditor groupControls={groupControls} />
     </aside>
   );
 }

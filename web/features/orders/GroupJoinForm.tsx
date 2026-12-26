@@ -21,7 +21,7 @@ export function GroupJoinForm({ hostName, isBusy, onJoin }: GroupJoinFormProps) 
 
   return (
     <form method="post" onSubmit={(event) => { event.preventDefault(); submit(new FormData(event.currentTarget)); }} className="grid max-w-xl gap-6 wrap-any">
-      <p>Add your own dishes to {hostName}&apos;s ticket. {hostName} confirms the order and pays.</p>
+      <p>Add your own dishes to {hostName}&apos;s cart. {hostName} confirms the order and pays.</p>
       <TextField label="Your name" name="name" required pattern=".*\S.*" title="Enter your name" maxLength={30} autoComplete="given-name" />
       <fieldset>
         <legend className="mb-2 font-semibold">What do you eat?</legend>

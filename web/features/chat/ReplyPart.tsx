@@ -11,6 +11,8 @@ import { ToolTrace } from "./ToolTrace";
 
 export interface ReplyActions {
   isStreaming: boolean;
+  /** Whether a part arrived after the chat was opened here. */
+  isNew: (part: Part) => boolean;
   onSend: (text: string) => void;
   onRetry: () => void;
 }
@@ -21,8 +23,7 @@ interface ReplyPartProps extends ReplyActions {
   isCurrent: boolean;
 }
 
-/** Picks the component for one piece of a reply. */
-export function ReplyPart({ part, isCurrent, isStreaming, onSend, onRetry }: ReplyPartProps) {
+export function ReplyPart({ part, isCurrent, isStreaming, isNew, onSend, onRetry }: ReplyPartProps) {
   switch (part.kind) {
     case "text":
       return <p lang={langOf(part.text)} className="max-w-[62ch] whitespace-pre-wrap wrap-any">{part.text}</p>;
@@ -33,9 +34,9 @@ export function ReplyPart({ part, isCurrent, isStreaming, onSend, onRetry }: Rep
     case "clarify":
       return <ClarifyPart question={part.question} options={part.options} canAnswer={isCurrent} isStreaming={isStreaming} onAnswer={onSend} />;
     case "preview":
-      return <PreviewPart preview={part.preview} />;
+      return <PreviewPart preview={part.preview} isNew={isNew(part)} onSend={onSend} />;
     case "order":
-      return <OrderPart order={part.order} placed={part.placed} />;
+      return <OrderPart order={part.order} placed={part.placed} isNew={isNew(part)} />;
     case "problem":
       return <ProblemPart code={part.code} message={part.message} canFix={isCurrent && !isStreaming} onRetry={onRetry} onNewPreview={() => onSend("preview my order")} />;
   }

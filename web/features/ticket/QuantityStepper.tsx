@@ -8,16 +8,17 @@ const STEP = "flex size-11 items-center justify-center border border-edge bg-tic
 interface QuantityStepperProps {
   name: string;
   quantity: number;
+  /** True while nothing may change, for example while an order is being placed. */
+  isLocked?: boolean;
   onChange: (quantity: number) => void;
 }
 
-/** The number itself is printed at the start of the line. */
-export function QuantityStepper({ name, quantity, onChange }: QuantityStepperProps) {
+export function QuantityStepper({ name, quantity, isLocked = false, onChange }: QuantityStepperProps) {
   const step = (label: string, icon: "minus" | "plus", next: number, className: string) => {
-    const isAtEnd = next < 1 || next > MAX;
+    const isOff = isLocked || next < 1 || next > MAX;
     return (
-      <button type="button" aria-label={`${label} ${name}`} aria-disabled={isAtEnd}
-        onClick={() => { if (!isAtEnd) onChange(next); }} className={`${STEP} ${className}`}>
+      <button type="button" aria-label={`${label} ${name}`} aria-disabled={isOff}
+        onClick={() => { if (!isOff) onChange(next); }} className={`${STEP} ${className}`}>
         <Icon name={icon} className="size-4" />
       </button>
     );

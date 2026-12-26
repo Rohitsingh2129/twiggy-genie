@@ -1,9 +1,11 @@
 "use client";
 
 import { DishRow } from "@/components/DishRow";
+import { Button } from "@/components/ui/Button";
+import { Icon } from "@/components/ui/Icon";
 import { ErrorNote, Skeleton } from "@/components/ui/States";
 import { api } from "@/lib/api";
-import { plural } from "@/lib/format";
+import { plural, rupees } from "@/lib/format";
 import type { Dish, GroupMember } from "@/lib/types";
 import { useLoad } from "@/lib/use-load";
 import { needsInWords } from "./order-words";
@@ -14,7 +16,6 @@ interface GroupMenuProps {
   onAdd: (dish: Dish) => void;
 }
 
-/** The menu for one friend. The server marks what clashes with their needs. */
 export function GroupMenu({ code, me, onAdd }: GroupMenuProps) {
   // The member id is in the key because the conflicts depend on the person.
   const { data: menu, error, reload } = useLoad(`group-menu-${code}-${me.id}`, () => api.getGroupMenu(code));
@@ -27,7 +28,7 @@ export function GroupMenu({ code, me, onAdd }: GroupMenuProps) {
   const unsuitable = dishes.filter((dish) => dish.conflicts.length);
   const rows = (list: Dish[]) => (
     <ul className="mt-2 border-t border-rule">
-      {list.map((dish) => <DishRow key={dish.id} dish={dish} onAdd={onAdd} showRestaurant={false} />)}
+      {list.map((dish) => <DishRow key={dish.id} dish={dish} action={<Button onClick={() => onAdd(dish)} aria-label={`Add ${dish.name}, ${rupees(dish.price)}`}><Icon name="plus" className="size-4" />Add</Button>} showRestaurant={false} />)}
     </ul>
   );
 

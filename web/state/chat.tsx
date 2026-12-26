@@ -2,9 +2,10 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, type ReactNode } from "react";
 import { api, messageOf } from "@/lib/api";
+import { findOutcome } from "@/lib/find-outcome";
 import { plural } from "@/lib/format";
 import { readEvents } from "@/lib/sse";
-import type { ChatEvent, Order, ShownPreview } from "@/lib/types";
+import type { ChatEvent, Order } from "@/lib/types";
 import { useCart } from "./cart";
 import { chatReducer, emptyChat, type ChatState } from "./chat-reducer";
 import { useNotices } from "./notices";
@@ -16,10 +17,10 @@ interface ChatActions {
   /** Sends the last message again and replaces the failed reply. */
   retry: () => void;
   startOver: () => void;
-  /** Adds an order status update to the conversation. */
   pushOrderUpdate: (order: Order) => void;
   dismissPreview: () => void;
-  clearPlacedOrder: () => void;
+  /** Checkout made a newer preview, so Genie's no longer counts. */
+  outdatePreview: () => void;
 }
 const ChatContext = createContext<(ChatState & ChatActions) | null>(null);
 
@@ -46,22 +47,13 @@ function onLocalClock(event: ChatEvent): ChatEvent {
   return { ...event, expires_at: new Date(Date.now() + event.expires_in_seconds * 1000).toISOString() };
 }
 
-/** After a cut-off reply, only the order list can say whether an order was placed. */
-async function findOutcome({ confirmation_id }: ShownPreview): Promise<Order | null | "unknown"> {
-  await new Promise((resolve) => setTimeout(resolve, 1500)); // Lets the server finish.
-  try {
-    return (await api.getOrders()).find((order) => order.confirmation_id === confirmation_id) ?? null;
-  } catch {
-    return "unknown";
-  }
-}
-
 export function ChatProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(chatReducer, emptyChat);
   const { receive, reload } = useCart();
   const { announce } = useNotices();
   const conversationId = useRef<string>(undefined);
   const lastText = useRef("");
+  const lastPreviewSent = useRef<string>(undefined);
   const request = useRef<AbortController>(null);
 
   // Lets run() read the preview that is on the screen when a message is sent.
@@ -69,13 +61,17 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   useEffect(() => { latest.current = state; });
   useEffect(() => () => request.current?.abort(), []);
 
-  const run = useCallback(async (text: string) => {
+  const run = useCallback(async (text: string, isRetry = false) => {
     const controller = new AbortController();
     request.current = controller;
     conversationId.current ??= crypto.randomUUID();
     const { preview, previewProblem } = latest.current;
-    const shown_preview = preview && !previewProblem
+    // Repeating the first yes must not also answer the second question.
+    const isShown = preview && !previewProblem && (!isRetry || preview.confirmation_id === lastPreviewSent.current);
+    const shown_preview = isShown
       ? { confirmation_id: preview.confirmation_id, confirmations_received: preview.confirmations_received } : undefined;
+    const sentPreviewId = shown_preview?.confirmation_id;
+    lastPreviewSent.current = sentPreviewId;
     let spoken = "";
     let isDone = false;
     try {
@@ -88,19 +84,22 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         dispatch({ type: "event", event: onLocalClock(event) });
       }
       if (!isDone && !controller.signal.aborted) throw new Error("The stream ended early");
-      dispatch({ type: "end", state: isDone ? "done" : "stopped" });
+      dispatch({ type: "end", state: isDone ? "done" : "stopped", sentPreviewId });
       if (isDone) announce(`Genie: ${spoken}`);
     } catch (error) {
-      if (controller.signal.aborted) return dispatch({ type: "end", state: "stopped" });
+      if (controller.signal.aborted) return dispatch({ type: "end", state: "stopped", sentPreviewId });
       const message = error instanceof Error && error.message === "The stream ended early"
         ? "The connection dropped before Genie finished." : messageOf(error);
-      dispatch({ type: "end", state: "failed", message });
+      dispatch({ type: "end", state: "failed", message, sentPreviewId });
       announce(message);
     } finally {
       if (request.current === controller) request.current = null;
       // The server may have changed the cart before the reply was cut short.
       if (!isDone) void reload();
-      if (!isDone && shown_preview) dispatch({ type: "outcome", order: await findOutcome(shown_preview) });
+      if (!isDone && sentPreviewId) {
+        dispatch({ type: "outcome", order: await findOutcome(sentPreviewId) });
+        void reload();
+      }
     }
   }, [announce, receive, reload]);
 
@@ -115,7 +114,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const retry = useCallback(() => {
     if (!lastText.current || request.current) return;
     dispatch({ type: "retry", id: crypto.randomUUID() });
-    void run(lastText.current);
+    void run(lastText.current, true);
   }, [run]);
 
   const stop = useCallback(() => request.current?.abort(), []);
@@ -126,11 +125,11 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   }, []);
   const pushOrderUpdate = useCallback((order: Order) => dispatch({ type: "order_update", id: `${order.id}-${order.status}`, order }), []);
   const dismissPreview = useCallback(() => dispatch({ type: "dismiss_preview" }), []);
-  const clearPlacedOrder = useCallback(() => dispatch({ type: "clear_placed" }), []);
+  const outdatePreview = useCallback(() => dispatch({ type: "outdate_preview" }), []);
 
   const value = useMemo(
-    () => ({ ...state, send, stop, retry, startOver, pushOrderUpdate, dismissPreview, clearPlacedOrder }),
-    [state, send, stop, retry, startOver, pushOrderUpdate, dismissPreview, clearPlacedOrder],
+    () => ({ ...state, send, stop, retry, startOver, pushOrderUpdate, dismissPreview, outdatePreview }),
+    [state, send, stop, retry, startOver, pushOrderUpdate, dismissPreview, outdatePreview],
   );
   return <ChatContext value={value}>{children}</ChatContext>;
 }

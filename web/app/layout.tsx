@@ -7,13 +7,13 @@ import { MotionConfig } from "@/components/MotionConfig";
 import { NoticeProvider } from "@/state/notices";
 
 export const metadata: Metadata = {
-  title: { default: "Twiggy, food delivery with Genie as your ordering assistant", template: "%s | Twiggy" },
-  description: "Order food on Twiggy by telling Genie, its ordering assistant, what you feel like eating. Twiggy checks every dish against your diet and allergies, and you approve every order.",
+  title: { default: "Twiggy, food delivery you can order yourself or with Genie", template: "%s | Twiggy" },
+  description: "Browse restaurants and order food yourself, or tell Genie, the ordering assistant, what you feel like eating. Twiggy checks every dish against your diet and allergies, and you approve every order.",
 };
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#e8edf0",
+  themeColor: "#f5f7f8",
   // Keeps the message box above the phone keyboard.
   interactiveWidget: "resizes-content",
 };

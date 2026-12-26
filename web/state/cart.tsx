@@ -54,7 +54,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
   // Loads at the start, and again when the profile changes, because the budget comes from it.
   useEffect(() => { void reload(); }, [profile, reload]);
 
-  /** Runs one change, then tells the user what happened. */
   const change = useCallback(async (dishId: string, request: () => Promise<Cart>, done: string) => {
     setBusyDish(dishId);
     try {
@@ -80,7 +79,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     if (!replacing) return;
     const { dish } = replacing;
     setReplacing(null);
-    await change(dish.id, () => api.addItem(dish.id, 1, true), `Started a new ticket with ${dish.name}`)
+    await change(dish.id, () => api.addItem(dish.id, 1, true), `Started a new cart with ${dish.name}`)
       .catch((problem) => notify(messageOf(problem)));
   }, [change, notify, replacing]);
 

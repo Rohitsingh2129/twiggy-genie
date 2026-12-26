@@ -13,15 +13,15 @@ import { QuantityStepper } from "./QuantityStepper";
 const UNPRINTED = "inset(-5px 100% -5px -5px)";
 const PRINTED = "inset(-5px -2% -5px -5px)";
 
-/** Moves focus to the next line, the one before, or the ticket's heading. */
+/** Moves focus to the next line or the one before. After the last one the whole
+ *  column closes, and TicketPanel looks after the focus. */
 function leaveLine(row: HTMLLIElement) {
   const ticket = row.closest("[data-ticket]");
   const buttons = [...(ticket?.querySelectorAll<HTMLElement>("[data-remove]") ?? [])];
   const here = buttons.findIndex((button) => row.contains(button));
-  (buttons[here + 1] ?? buttons[here - 1] ?? ticket?.querySelector<HTMLElement>("h2"))?.focus();
+  (buttons[here + 1] ?? buttons[here - 1])?.focus();
 }
 
-/** One dish. It prints from left to right, and is struck out before it leaves. */
 export function TicketLine({ item, delay }: { item: CartItem; delay: number }) {
   const { busyDish, setQuantity, remove } = useCart();
   const isPresent = useIsPresent();

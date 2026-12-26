@@ -1,4 +1,4 @@
-import type { ChatEvent, Dish, Order, Preview } from "@/lib/types";
+import type { ChatEvent, Dish, Order, Preview, PreviewProblem } from "@/lib/types";
 
 /** One piece of a reply. A reply is a list of these, in the order they arrived. */
 export type Part =
@@ -21,34 +21,30 @@ export interface Message {
 export interface ChatState {
   messages: Message[];
   isStreaming: boolean;
-  /** The latest preview. The ticket decides whether it is still valid. */
+  /** Genie's latest preview. usePreviewStatus() says whether it is still valid. */
   preview: Preview | null;
-  /** Why the preview can't be used any more, or null while nothing is wrong.
-   *  rejected: the server refused it. The others follow a reply that was cut off:
-   *  checking whether the order went through, not_placed, or unknown. */
-  previewProblem: "rejected" | "checking" | "not_placed" | "unknown" | null;
-  /** Set when an order has just been placed, until the ticket is torn off. */
-  placedOrder: Order | null;
+  previewProblem: PreviewProblem | null;
+  /** Id of the last preview Genie ever made here. Checkout compares it with its own. */
+  lastPreviewId: string | null;
 }
 
 export const emptyChat: ChatState = {
-  messages: [], isStreaming: false, preview: null, previewProblem: null, placedOrder: null,
+  messages: [], isStreaming: false, preview: null, previewProblem: null, lastPreviewId: null,
 };
 
 export type ChatAction =
   | { type: "ask"; id: string; text: string }
   | { type: "retry"; id: string }
   | { type: "event"; event: ChatEvent }
-  | { type: "end"; state: "done" | "stopped" | "failed"; message?: string }
+  | { type: "end"; state: "done" | "stopped" | "failed"; message?: string; sentPreviewId?: string }
   | { type: "outcome"; order: Order | null | "unknown" }
   | { type: "order_update"; id: string; order: Order }
   | { type: "dismiss_preview" }
-  | { type: "clear_placed" }
+  | { type: "outdate_preview" }
   | { type: "reset" };
 
 const newReply = (id: string): Message => ({ id, from: "genie", state: "streaming", parts: [] });
 
-/** Changes the reply that is still streaming and leaves the rest alone. */
 function editReply(state: ChatState, edit: (message: Message) => Message): ChatState {
   return { ...state, messages: state.messages.map((it) => (it.state === "streaming" ? edit(it) : it)) };
 }
@@ -82,13 +78,13 @@ function applyEvent(state: ChatState, event: ChatEvent): ChatState {
       return addPart(state, { kind: "clarify", question: event.question, options: event.options });
     case "preview": {
       const { type, ...preview } = event;
-      return { ...addPart(state, { kind: "preview", preview }), preview, previewProblem: null };
+      return { ...addPart(state, { kind: "preview", preview }), preview, previewProblem: null, lastPreviewId: preview.confirmation_id };
     }
     case "preview_closed":
       return event.confirmation_id === state.preview?.confirmation_id ? { ...state, preview: null, previewProblem: null } : state;
     case "order": {
       const next = addPart(state, { kind: "order", order: event.order, placed: event.placed });
-      return event.placed ? { ...next, preview: null, previewProblem: null, placedOrder: event.order } : next;
+      return event.placed ? { ...next, preview: null, previewProblem: null } : next;
     }
     case "error": {
       const next = addPart(state, { kind: "problem", code: event.code, message: event.message });
@@ -108,8 +104,10 @@ function endReply(state: ChatState, action: Extract<ChatAction, { type: "end" }>
       ...(action.message ? [{ kind: "problem" as const, code: "failed", message: action.message }] : []),
     ],
   }));
-  // A yes may have reached the server before the reply was cut off.
-  const mustCheck = action.state !== "done" && state.preview !== null && state.previewProblem === null;
+  // A yes to it may have reached the server before the reply was cut off. A preview
+  // that only arrived in this reply is complete, so it stays valid.
+  const mustCheck = action.state !== "done" && state.previewProblem === null
+    && state.preview !== null && state.preview.confirmation_id === action.sentPreviewId;
   return { ...ended, isStreaming: false, previewProblem: mustCheck ? "checking" : state.previewProblem };
 }
 
@@ -119,7 +117,7 @@ function applyOutcome(state: ChatState, order: Order | null | "unknown"): ChatSt
   if (order === "unknown") return { ...state, previewProblem: "unknown" };
   if (order === null) return { ...state, previewProblem: "not_placed" };
   const news: Message = { id: `${order.id}-placed`, from: "update", state: "done", parts: [{ kind: "order", order, placed: true }] };
-  return { ...state, messages: [...state.messages, news], preview: null, previewProblem: null, placedOrder: order };
+  return { ...state, messages: [...state.messages, news], preview: null, previewProblem: null };
 }
 
 export function chatReducer(state: ChatState, action: ChatAction): ChatState {
@@ -144,9 +142,9 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
     }
     case "dismiss_preview":
       return { ...state, preview: null, previewProblem: null };
-    case "clear_placed":
-      return { ...state, placedOrder: null };
+    case "outdate_preview":
+      return state.preview && !state.previewProblem ? { ...state, previewProblem: "replaced" } : state;
     case "reset":
-      return emptyChat;
+      return { ...emptyChat, lastPreviewId: state.lastPreviewId };
   }
 }

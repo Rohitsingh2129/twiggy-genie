@@ -14,7 +14,7 @@ interface GroupTicketProps {
   change: (request: () => Promise<GroupOrder>, done: string) => Promise<boolean>;
 }
 
-/** The shared ticket. Your own dishes come first and are the only ones you can edit. */
+/** The shared cart. Your own dishes come first and are the only ones you can edit. */
 export function GroupTicket({ group, me, change }: GroupTicketProps) {
   const heading = useRef<HTMLHeadingElement>(null);
   const people = [me, ...group.members.filter((member) => member.id !== me.id)];
@@ -32,7 +32,7 @@ export function GroupTicket({ group, me, change }: GroupTicketProps) {
   return (
     <aside aria-labelledby="group-ticket" className="min-w-0 scroll-mt-6 pt-3 lg:sticky lg:top-6 lg:self-start">
       <TicketPaper>
-        <h2 ref={heading} id="group-ticket" tabIndex={-1} className="scroll-mt-10 text-2xl outline-none">Shared ticket</h2>
+        <h2 ref={heading} id="group-ticket" tabIndex={-1} className="scroll-mt-10 text-2xl outline-none">Shared cart</h2>
         <p>{plural(group.members.length, "person", "people")}, {dishCount(group.items)}</p>
         {people.map((person) => (
           <section key={person.id} aria-label={person.name} className="mt-4 border-t border-dashed border-edge pt-3">
@@ -52,7 +52,7 @@ export function GroupTicket({ group, me, change }: GroupTicketProps) {
       </TicketPaper>
       <a href="#group-ticket" className="fixed inset-x-0 bottom-0 z-20 flex min-h-14 items-center justify-between gap-3 border-t border-edge bg-ticket px-4 font-semibold lg:hidden">
         <span className="tabular">{mine.length ? `Your dishes: ${rupees(myTotal)}` : "No dishes added yet"}</span>
-        <span className="underline underline-offset-4">See the ticket</span>
+        <span className="underline underline-offset-4">See the cart</span>
       </a>
     </aside>
   );

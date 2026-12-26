@@ -8,7 +8,7 @@ import { useNotices } from "@/state/notices";
 
 const POLL_MS = 4_000;
 
-/* The ticket is on the page more than once (desktop panel, phone sheet), so the
+/* The cart can be on the page more than once, so the
  * open group and its timer live here, outside React. The first component that
  * needs the group starts the timer and the last one to leave stops it. */
 let group: GroupOrder | null = null;
@@ -42,7 +42,7 @@ function subscribe(listener: () => void, code: string, onChange: OnChange) {
   };
 }
 
-/** The host's open group. Friends' dishes reach the ticket through here. */
+/** The host's open group. Friends' dishes reach the cart through here. */
 export function useGroup(code: string): GroupOrder | null {
   const { reload } = useCart();
   const { announce } = useNotices();
@@ -51,7 +51,7 @@ export function useGroup(code: string): GroupOrder | null {
     void reload();
     const newcomers = before ? next.members.slice(before.members.length) : [];
     if (newcomers.length) announce(`${newcomers.map((member) => member.name).join(" and ")} joined your group order.`);
-    else if (before && friendDishes(next) !== friendDishes(before)) announce("A friend changed their dishes on your ticket.");
+    else if (before && friendDishes(next) !== friendDishes(before)) announce("A friend changed their dishes in your cart.");
   }, [announce, reload]);
 
   const watch = useCallback((listener: () => void) => subscribe(listener, code, onChange), [code, onChange]);

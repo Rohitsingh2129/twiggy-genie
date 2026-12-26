@@ -54,8 +54,8 @@ function titleFor(group: GroupOrder | null | undefined): string {
 function HostNote({ group }: { group: GroupOrder }) {
   return (
     <div className="grid justify-items-start gap-4">
-      <p>This is your own group order. {group.members.length > 1 ? "Friends' dishes are on your ticket." : "Nobody has joined yet."}</p>
-      <ButtonLink href="/chat" look="main">Go to your ticket</ButtonLink>
+      <p>This is your own group order. {group.members.length > 1 ? "Friends' dishes are in your cart." : "Nobody has joined yet."}</p>
+      <ButtonLink href="/checkout" look="main">Go to your cart</ButtonLink>
     </div>
   );
 }
@@ -63,5 +63,5 @@ function HostNote({ group }: { group: GroupOrder }) {
 function EndedNote({ group }: { group: GroupOrder }) {
   return group.status === "ordered"
     ? <EmptyState title={`${group.host_name} placed the order`}><p>It can&apos;t be changed any more. {group.host_name} can see when it will arrive.</p></EmptyState>
-    : <EmptyState title="Closed to new items"><p>Dishes already added stay on {group.host_name}&apos;s ticket. Ask {group.host_name} if you want to change something.</p></EmptyState>;
+    : <EmptyState title="Closed to new items"><p>Dishes already added stay in {group.host_name}&apos;s cart. Ask {group.host_name} if you want to change something.</p></EmptyState>;
 }

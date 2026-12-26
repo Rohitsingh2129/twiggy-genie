@@ -9,17 +9,18 @@ import { ErrorNote } from "@/components/ui/States";
 import { api } from "@/lib/api";
 import { AuthShell } from "./AuthShell";
 import { focusFirstError, looksLikeEmail, useSubmit, withoutEdited, type FieldErrors } from "./form-help";
+import { withNext, type NextPage } from "./next-page";
 import { PasswordField } from "./PasswordField";
 
 type Values = { email: string; password: string };
-interface LoginPageProps { badge: ReactNode; demo: Values | null; isExpired: boolean }
+interface LoginPageProps { badge: ReactNode; demo: Values | null; isExpired: boolean; next: NextPage }
 
-export function LoginPage({ badge, demo, isExpired }: LoginPageProps) {
+export function LoginPage({ badge, demo, isExpired, next }: LoginPageProps) {
   const router = useRouter();
   const { isBusy, problem, submit } = useSubmit();
   const [errors, setErrors] = useState<FieldErrors<keyof Values>>({});
 
-  const logInWith = (values: Values) => void submit(() => api.logIn(values), () => router.push("/chat"));
+  const logInWith = (values: Values) => void submit(() => api.logIn(values), () => router.push(next));
 
   const logIn = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -48,7 +49,7 @@ export function LoginPage({ badge, demo, isExpired }: LoginPageProps) {
           <Button disabled={isBusy} onClick={() => logInWith(demo)}>Use the demo account</Button>
         </div>
       )}
-      <p className="mt-6">New to Twiggy? <Link href="/signup" className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">Create an account</Link></p>
+      <p className="mt-6">New to Twiggy? <Link href={withNext("/signup", next)} className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">Create an account</Link></p>
     </AuthShell>
   );
 }

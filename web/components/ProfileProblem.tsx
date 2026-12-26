@@ -13,7 +13,7 @@ export function ProfileProblem() {
   const pathname = usePathname();
   const router = useRouter();
   const isUnfinished = profile?.diet === null && pathname !== "/profile";
-  useEffect(() => { if (isUnfinished) router.replace("/profile?welcome=1"); }, [isUnfinished, router]);
+  useEffect(() => { if (isUnfinished) router.replace(`/profile?welcome=1${pathname === "/chat" ? "&next=/chat" : ""}`); }, [isUnfinished, pathname, router]);
   if (!error || pathname === "/profile") return null;
   return <ErrorNote message={`Your profile didn't load. ${error}`} onRetry={reload} retryLabel="Load my profile again" />;
 }

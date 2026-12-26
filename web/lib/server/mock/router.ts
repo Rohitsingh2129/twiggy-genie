@@ -2,7 +2,9 @@ import { ALLERGENS, CITIES, DIETS, type Profile, type ShownPreview } from "@/lib
 import { errorResponse, sseResponse } from "../responses";
 import { chatEvents } from "./agent";
 import { addToCart, removeLine, setQuantity, toCart } from "./cart";
-import { dishes, findRestaurant, restaurants, toDish } from "./data";
+import { placeCheckout, previewCheckout } from "./checkout";
+import { findRestaurant, dishes, toDish } from "./data";
+import { findDishes, searchRestaurants } from "./find";
 import { attackReport, suggestions } from "./extras";
 import { Failure } from "./failure";
 import { changeGroupItem, closeGroup, createGroup, getGroup, groupMenu, joinGroup } from "./groups";
@@ -77,20 +79,6 @@ function saveProfile(account: Account, body: Body): Profile {
   return account.profile;
 }
 
-function searchRestaurants(account: Account, query: URLSearchParams) {
-  const number = (name: string) => (query.get(name) ? Number(query.get(name)) : null);
-  const q = query.get("q")?.toLowerCase().trim();
-  const [maxPrice, minRating, maxEta] = [number("max_price"), number("min_rating"), number("max_eta")];
-  const city = query.get("city") || account.profile.city;
-  return restaurants
-    .filter((it) => it.city === city)
-    .filter((it) => !q || it.name.toLowerCase().includes(q) || dishes.some((dish) => dish.restaurant_id === it.id && dish.name.toLowerCase().includes(q)))
-    .filter((it) => !query.get("cuisine") || it.cuisine === query.get("cuisine"))
-    .filter((it) => query.get("veg") !== "true" || it.veg_dish_count / it.dish_count >= 0.8)
-    .filter((it) => (!maxPrice || it.price_from <= maxPrice) && (!minRating || it.rating >= minRating) && (!maxEta || it.eta_minutes <= maxEta))
-    .sort((a, b) => Number(b.is_open) - Number(a.is_open) || b.rating - a.rating);
-}
-
 function menu(account: Account, id: string) {
   const restaurant = findRestaurant(id);
   if (!restaurant) throw new Failure(404, "restaurant_not_found", "We couldn't find that restaurant.");
@@ -119,7 +107,9 @@ function handleSignedIn(request: MockRequest, account: Account, [area, id, actio
   const { method, query, signal } = request;
   switch (area) {
     case "profile": return method === "PUT" ? saveProfile(account, body) : account.profile;
-    case "restaurants": return id ? menu(account, id) : searchRestaurants(account, query);
+    case "restaurants": return id ? menu(account, id) : searchRestaurants(account.profile, query);
+    case "dishes": return findDishes(account.profile, query);
+    case "checkout": return id === "place" ? placeCheckout(account, String(body.confirmation_id)) : previewCheckout(account);
     case "suggestions": return suggestions(account);
     case "attack-report": return attackReport();
     case "chat": {

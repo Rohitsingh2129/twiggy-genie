@@ -1,9 +1,9 @@
 const RUNNING: Record<string, string> = {
   search_restaurants: "Looking through menus",
   get_menu: "Reading the restaurant's menu",
-  add_to_cart: "Writing it on your ticket",
-  update_cart_item: "Changing your ticket",
-  view_cart: "Reading your ticket",
+  add_to_cart: "Adding it to your cart",
+  update_cart_item: "Changing your cart",
+  view_cart: "Reading your cart",
   preview_order: "Checking your order",
   place_order: "Placing your order",
   track_order: "Looking up your order",
@@ -44,7 +44,6 @@ function parseObject(text: string): object | null {
   }
 }
 
-/** Tool input or output as readable plain text. */
 export function readable(value: unknown): string {
   const safe = withoutDescriptions(value);
   if (safe === null || safe === undefined || safe === "") return "Nothing";

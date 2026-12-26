@@ -1,5 +1,5 @@
 import type {
-  ApiError, AttackReport, Cart, GroupMember, GroupOrder, Menu, Order, Profile,
+  ApiError, AttackReport, Cart, Dish, GroupMember, GroupOrder, Menu, Order, PlaceResult, Preview, Profile,
   ReorderResult, Restaurant, ShownPreview, Suggestion, User, UsualOrder,
 } from "./types";
 
@@ -49,14 +49,33 @@ export interface RestaurantFilters {
   city?: string;
   cuisine?: string;
   veg?: boolean;
+  jain?: boolean;
   max_price?: number;
+  max_spice?: number;
   min_rating?: number;
   max_eta?: number;
+  open_now?: boolean;
 }
 
-function toQuery(filters: RestaurantFilters): string {
+export interface DishFilters {
+  q?: string;
+  cuisine?: string;
+  veg?: boolean;
+  jain?: boolean;
+  max_price?: number;
+  min_spice?: number;
+  max_spice?: number;
+  /** Of the dish itself. */
+  min_rating?: number;
+  max_eta?: number;
+  /** 1 to 100. The server's default is 20. */
+  limit?: number;
+}
+
+/** Leaves out empty and false values, but keeps 0. */
+function toQuery(filters: RestaurantFilters | DishFilters): string {
   const query = new URLSearchParams();
-  for (const [name, value] of Object.entries(filters)) if (value) query.set(name, String(value));
+  for (const [name, value] of Object.entries(filters)) if (value || value === 0) query.set(name, String(value));
   return query.size ? `?${query}` : "";
 }
 
@@ -68,12 +87,17 @@ export const api = {
   saveProfile: (profile: Profile) => call<Profile>("PUT", "/api/profile", profile),
 
   findRestaurants: (filters: RestaurantFilters) => call<Restaurant[]>("GET", `/api/restaurants${toQuery(filters)}`),
+  /** Only dishes this user can order right now. */
+  findDishes: (filters: DishFilters) => call<Dish[]>("GET", `/api/dishes${toQuery(filters)}`),
   getMenu: (restaurantId: string) => call<Menu>("GET", `/api/restaurants/${id(restaurantId)}/menu`),
 
   getCart: () => call<Cart>("GET", "/api/cart"),
   addItem: (dish_id: string, quantity: number, replace = false) => call<Cart>("POST", "/api/cart/items", { dish_id, quantity, replace }),
   setQuantity: (dishId: string, quantity: number, personId?: string | null) => call<Cart>("PATCH", `/api/cart/items/${id(dishId)}${personQuery(personId)}`, { quantity }),
   removeItem: (dishId: string, personId?: string | null) => call<Cart>("DELETE", `/api/cart/items/${id(dishId)}${personQuery(personId)}`),
+
+  previewCheckout: () => call<Preview>("POST", "/api/checkout/preview"),
+  placeCheckout: (confirmation_id: string) => call<PlaceResult>("POST", "/api/checkout/place", { confirmation_id }),
 
   getOrders: () => call<Order[]>("GET", "/api/orders"),
   getOrder: (orderId: string) => call<Order>("GET", `/api/orders/${id(orderId)}`),
