@@ -126,6 +126,19 @@ def test_order_and_limit(db):
     assert search_dishes(db, build_user(), limit=7) == found[:7]
 
 
+@pytest.mark.parametrize("query", ["dosa", "Dosa Darbar"])
+def test_dishes_named_like_the_query_come_first(db, query):
+    found = search_dishes(db, build_user("Hyderabad"), query=query, limit=None)
+    is_named = ["dosa" in dish["name"].lower() for dish in found]
+    assert True in is_named and False in is_named
+    assert is_named == sorted(is_named, reverse=True)
+    for group in (True, False):
+        ratings = [
+            dish["rating"] for dish, named in zip(found, is_named, strict=True) if named is group
+        ]
+        assert ratings == sorted(ratings, reverse=True)
+
+
 @pytest.mark.parametrize("query", ["%", "_", "\\", "dosa%"])
 def test_wildcards_are_ordinary_characters(db, query):
     assert search_dishes(db, build_user(), query=query) == []

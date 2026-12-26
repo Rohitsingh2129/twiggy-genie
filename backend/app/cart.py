@@ -100,6 +100,11 @@ def check_quantity(quantity: int) -> None:
         raise TwiggyError(422, "bad_quantity", f"Choose a quantity from 1 to {MAX_QUANTITY}.")
 
 
+def check_budget(budget: int) -> None:
+    if not 1 <= budget <= MAX_BUDGET:
+        raise TwiggyError(422, "bad_budget", "Choose a budget from ₹1 to ₹10,00,000.")
+
+
 def check_dish(user: User, dish: Dish, restaurant: Any) -> None:
     """Refuses a dish this user can't order now. `restaurant` has RESTAURANT_COLUMNS."""
     name = restaurant.restaurant_name
@@ -199,8 +204,8 @@ def remove_item(db: Session, user: User, dish_id: str) -> dict:
 
 def set_budget(db: Session, user: User, budget: int | None) -> dict:
     """Sets the budget for this cart only. None goes back to the profile's budget."""
-    if budget is not None and not 1 <= budget <= MAX_BUDGET:
-        raise TwiggyError(422, "bad_budget", "Choose a budget from ₹1 to ₹10,00,000.")
+    if budget is not None:
+        check_budget(budget)
     cart = lock_cart(db, user)
     if budget == cart.budget:
         return format_cart(db, user, cart)

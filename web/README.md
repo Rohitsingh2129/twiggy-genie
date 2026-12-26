@@ -83,7 +83,7 @@ The full API is in [docs/API_CONTRACT.md](../docs/API_CONTRACT.md).
 
 ## Feature flags
 
-`lib/features.ts` lists the later features. Set one to `false` and it disappears completely. Turn off `usual`, `groupOrders`, `suggestions` and `attackReport` until the backend has their endpoints, which the contract marks "later".
+`lib/features.ts` lists the later features. Set one to `false` and it disappears completely. `liveTracking`, `usual`, `groupOrders`, `suggestions` and `attackReport` are off until the backend has their endpoints. Set them to `true` to try them in demo mode.
 
 ## Security notes
 

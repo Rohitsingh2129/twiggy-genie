@@ -8,15 +8,15 @@ export const features = {
   /** Hindi and Hinglish example prompts. */
   hinglish: true,
   /** Order status pushed into the chat and the tiffin. */
-  liveTracking: true,
+  liveTracking: false,
   /** "Your usual" cards and one-tap reorder. */
-  usual: true,
+  usual: false,
   /** Shareable link where friends add their own items. */
-  groupOrders: true,
+  groupOrders: false,
   /** Ideas based on time of day or weather. */
-  suggestions: true,
+  suggestions: false,
   /** Page of guardrail test results from the server. */
-  attackReport: true,
+  attackReport: false,
 } as const satisfies Record<string, boolean>;
 
 export type FeatureName = keyof typeof features;

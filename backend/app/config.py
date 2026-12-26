@@ -11,6 +11,12 @@ if not JWT_SECRET:
 
 TOKEN_DAYS = 7
 
+MCP_ALLOWED_HOSTS = [
+    host.strip()
+    for host in (os.environ.get("MCP_ALLOWED_HOSTS") or "localhost,127.0.0.1,[::1]").split(",")
+    if host.strip()
+]
+
 PREVIEW_SECONDS = 5 * 60
 # An order above this many rupees needs a second yes.
 EXTRA_CONFIRMATION_ABOVE = 2000

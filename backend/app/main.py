@@ -1,18 +1,37 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
+from app.config import MCP_ALLOWED_HOSTS
 from app.errors import TwiggyError
+from app.mcp_server import build_transport_security, mcp
 from app.routes import auth, cart, orders, profile, restaurants
 from app.schemas import FIELD_ERRORS
 
-app = FastAPI(title="Twiggy Commerce API")
+mcp_app = mcp.streamable_http_app(
+    streamable_http_path="/mcp",
+    stateless_http=True,
+    transport_security=build_transport_security(MCP_ALLOWED_HOSTS),
+)
+
+
+@asynccontextmanager
+async def run_mcp(app: FastAPI) -> AsyncIterator[None]:
+    async with mcp.session_manager.run():
+        yield
+
+
+app = FastAPI(title="Twiggy Commerce API", lifespan=run_mcp)
 app.include_router(auth.router)
 app.include_router(profile.router)
 app.include_router(restaurants.router)
 app.include_router(cart.router)
 app.include_router(orders.router)
+app.add_route("/mcp", mcp_app)
 
 UNREADABLE = {"code": "bad_request", "message": "That request couldn't be read."}
 HTTP_ERRORS = {

@@ -102,6 +102,10 @@ def format_dish(
     }
 
 
+def count_name_matches(name: str, query: str | None) -> int:
+    return sum(word in name.lower() for word in (query or "").lower().split())
+
+
 def search_dishes(
     db: Session,
     user: User,
@@ -153,7 +157,14 @@ def search_dishes(
         eta = calculate_eta(user, row, row.prep_minutes)
         if (max_eta is None or eta <= max_eta) and not get_dish_conflicts(user.diet, avoid, row):
             found.append(format_dish(row, row.restaurant_name, eta, available=True, conflicts=[]))
-    found.sort(key=lambda dish: (-dish["rating"], dish["eta_minutes"], dish["id"]))
+    found.sort(
+        key=lambda dish: (
+            -count_name_matches(dish["name"], query),
+            -dish["rating"],
+            dish["eta_minutes"],
+            dish["id"],
+        )
+    )
     return found[:limit]
 
 

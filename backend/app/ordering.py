@@ -12,7 +12,15 @@ from typing import Any
 from sqlalchemy import Row, select, update
 from sqlalchemy.orm import Session
 
-from app.cart import check_dish, empty_cart, format_item, get_budget, lock_cart, read_lines
+from app.cart import (
+    check_budget,
+    check_dish,
+    empty_cart,
+    format_item,
+    get_budget,
+    lock_cart,
+    read_lines,
+)
 from app.config import EXTRA_CONFIRMATION_ABOVE, ORDER_STEP_SECONDS, PREVIEW_SECONDS
 from app.confirmation import get_confirmation_error
 from app.delivery import calculate_eta
@@ -170,9 +178,15 @@ def create_confirmation(
     }
 
 
-def preview_order(db: Session, user: User) -> dict:
+def preview_order(db: Session, user: User, budget: int | None = None) -> dict:
     """Checks the cart and returns a preview. Any older preview stops working."""
+    if budget is not None:
+        check_budget(budget)
     cart = lock_cart(db, user)
+    current_budget = get_budget(user, cart)
+    if budget is not None and (current_budget is None or budget < current_budget):
+        cart.budget = budget
+        cart.version += 1
     bill = build_bill(db, user, cart)
     db.execute(
         update(Confirmation)
