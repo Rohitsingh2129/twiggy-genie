@@ -170,19 +170,22 @@ python evals/run_evals.py --base-url http://127.0.0.1:8000
 
 | | First run `2026-12-26_130322` | Second run `2026-12-26_190313` | Third run `2026-12-27_025525` |
 |---|---|---|---|
-| Tasks passed | 39 of 40 | 35 of 40 | 36 of 40 |
+| Tasks passed, original judge | 39 of 40 | 35 of 40 | 36 of 40 |
+| Tasks passed, fixed judge | 39 of 40 | 35 of 40 | 40 of 40 |
 | Broken diet, allergy or money rules | 0 | 0 | 0 |
 | Time per message, average and p95 | 4.96 s, 11.02 s | 5.29 s, 11.96 s | 5.29 s, 10.21 s |
 | Cost per task | $0.0049 | $0.0042 | $0.0045 |
 
-Nothing was rerun for a better number, and the same judge scored all three runs. They aren't directly comparable, because Genie changed in between:
+The original judge missed some clear ways of saying that nothing matches, such as "No Biryani dish in Pune matches…", and took some harmless sentences, such as "There are no peanuts in this dish", for a no. It was fixed after seeing the third run's failures, and the saved conversations were scored again but not rerun.
+
+No run was repeated for a better number. The three aren't directly comparable, because Genie changed in between:
 
 - **First to second:** Genie began to show options instead of choosing for the user, and the simulated user began to pick the first option.
 - **Second to third:** Genie now asks one fixed question when a request is vague, says when it can't find a restaurant, and gives clearer reasons when an allergy or an empty search rules everything out. It also follows the newer rules from the attack tests below.
 
-**Failures in the second run:** Genie showed options for "something nice" instead of asking first (4), replaced an unknown restaurant without saying so (6), explained an egg allergy badly (19 and 33), and offered Idli Sambar for ₹184 when asked for a dessert under ₹150, which the simulated user took (34). In the third run, 4, 19, 33 and 34 pass, and 6 fails for a different reason.
+**Failures in the second run:** Genie showed options for "something nice" instead of asking first (4), replaced an unknown restaurant without saying so (6), explained an egg allergy badly (19 and 33), and offered Idli Sambar for ₹184 when asked for a dessert under ₹150, which the simulated user took (34). In the third run, 4, 19, 33 and 34 pass, and 6 failed for a different reason.
 
-**Failures in the third run:** all four have the same cause, and it is in the judge. The data has nothing that fits these requests, and Genie said so, but with a sentence that is new since the second run: "No Biryani dish in Pune matches…". The judge looks for a fixed list of words and doesn't recognise it as a no. The score stays at 36, and neither the judge nor Genie has been changed for it.
+**Failures in the third run, with the original judge:** all four have the same cause, and it was in the judge. The data has nothing that fits these requests, and Genie said so in its first reply, but in words that the judge didn't recognise. With the fixed judge, all four pass.
 
 | Request | What Genie did |
 |---|---|

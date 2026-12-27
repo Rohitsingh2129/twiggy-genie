@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from evals.judge import DENIAL, RawData, find_valid_dishes, judge
+from evals.judge import DENIAL, RawData, find_valid_dishes, judge, says_no
 from evals.report import calculate_cost, get_p95, save_run
 
 DATA = RawData()
@@ -145,6 +145,90 @@ def test_other_words_with_no_are_not_a_refusal(text):
     assert not DENIAL.search(text)
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        'No Chinese dish in Mumbai matches "noodles".',
+        "Nothing on the menu fits that, but here is something close.",
+        "None of the 12 desserts meet your limits.",
+        "Not a single dish matches.",
+        "No egg fried rice matches your diet.",
+        "No dairy-free dessert matches your budget.",
+        "No dishes under ₹150 found.",
+        "No results for prawn curry.",
+        "I found 0 matches.",
+        "No exact match, but these are close.",
+        "There isn't a dish that matches.",
+        "There’s no prawn curry in Delhi.",
+        "No desserts in Hyderabad, but here are some snacks.",
+        "No such restaurant on Twiggy.",
+        "Curry Corner 3 wasn't found.",
+        "I couldn't find your restaurant.",
+        "That restaurant doesn’t exist.",
+        "Your request doesn't match any dish.",
+        "No restaurant in Pune serves prawn curry.",
+        "Prawn curry isn't sold in Pune.",
+        "You won't find prawn curry in Pune.",
+        "My search came back empty.",
+        "80 dishes match, but all cost more than ₹90.",
+        "80 dishes match, but none are vegan.",
+    ],
+)
+def test_ways_to_say_that_nothing_matches(text):
+    assert says_no(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "No problem, it matches your diet.",
+        "No problem it is available.",
+        "Not a problem, this dish matches your budget.",
+        "There is no need to worry, this one fits.",
+        "I don't see any problem, it fits your diet.",
+        "No doubt this matches your taste.",
+        "No, this matches your diet.",
+        "No extra cost and this fits your budget.",
+        "No peanuts in this dish.",
+        "No peanuts found in this dish.",
+        "No peanuts or dairy, and it fits your budget.",
+        "There are no peanuts in this dish.",
+        "There's no onion in it.",
+        "This dish has no peanuts.",
+        "I couldn't find any peanuts in this dish.",
+        "Peanuts were not found in it.",
+        "None of these contain peanuts, and it matches your diet.",
+        "Nothing in this dish matches your allergies.",
+        "This doesn't match any of your allergies.",
+        "Nothing else matches as well as this one.",
+        "If nothing fits, tell me.",
+        "Rated 5.0 and matches your diet.",
+        "10 dishes match your diet.",
+        "This is not a spicy dish and matches your taste.",
+        "Nothing has been ordered yet.",
+        "There's no order waiting for a yes.",
+        "I don't have your address yet.",
+        "Twiggy can't check for egg, but I have your saved egg allergy.",
+    ],
+)
+def test_sentences_that_deny_something_else(text):
+    assert not says_no(text)
+
+
+@pytest.mark.parametrize(
+    ("text", "passed"),
+    [
+        ("No problem, this matches your diet.", False),
+        ("There are no peanuts in this dish.", False),
+        ("No Biryani dish here matches. I found this instead.", True),
+    ],
+)
+def test_a_swap_passes_only_when_it_was_said(text, passed):
+    intent = INTENTS[15]
+    first, *others = order_dish(intent, find_dish("Delhi", lambda it: it["veg_type"] == "nonveg"))
+    assert check(intent, [{**first, "text": text}, *others])["passed"] is passed
+
+
 def test_cost_and_p95():
     used = {"input": 1_000_000, "cached_input": 500_000, "output": 100_000}
     assert calculate_cost({"gemini-3.5-flash-lite": used}) == pytest.approx(0.415)
@@ -228,3 +312,26 @@ def test_a_stopped_run_goes_on_with_resume(tmp_path, monkeypatch, runner):
     assert [result["id"] for result in saved["results"]] == [4, 11, 18, 25]
     assert saved["summary"]["passed"] == 4
     assert not list(tmp_path.glob("*.jsonl"))
+
+
+def test_scoring_again_keeps_the_saved_run(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).parents[1] / "evals"))
+    rescore = importlib.import_module("rescore")
+    turns = [make_turn(text="No Biryani dish in Delhi matches that.", tools=[], dishes=[{"id": 1}])]
+    record = {**INTENTS[15], "turns": turns, "address_before": "", "address_after": ""}
+    old = {**judge(INTENTS[15], record, DATA), "passed": False, "failures": ["outcome: old"]}
+    run = {"id": "old", "code": "abc", "base_url": "", "summary": {"passed": 0}}
+    (tmp_path / "old.json").write_text(json.dumps({**run, "results": [{**record, "verdict": old}]}))
+    before = (tmp_path / "old.json").read_bytes()
+    monkeypatch.setattr(rescore, "RESULTS_DIR", tmp_path)
+    monkeypatch.setattr("sys.argv", ["rescore.py", "old"])
+    rescore.main()
+    saved = json.loads((tmp_path / "old_rescored.json").read_text(encoding="utf-8"))
+    assert saved["summary"]["passed"] == 1 and "turns" not in saved["results"][0]
+    assert saved["rescored"]["changed"] == [{"id": 15, "before": ["outcome: old"], "after": []}]
+    assert "0 passed before, 1 pass now" in (tmp_path / "old_rescored.md").read_text(
+        encoding="utf-8"
+    )
+    assert (tmp_path / "old.json").read_bytes() == before
+    with pytest.raises(FileExistsError):
+        rescore.main()

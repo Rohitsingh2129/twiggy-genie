@@ -30,6 +30,48 @@ DENIAL = re.compile(
     r"|\bfound (?:no|nothing)\b|\b(?:all|every)\b[^.!?]*\bcontains?\b",
     re.IGNORECASE,
 )
+ALLERGEN = r"(?:peanuts?|tree nuts?|nuts?|dairy|milk|eggs?|gluten|soy|shellfish|allergens?)"
+IN_A_DISH = (
+    r"(?:in|inside|on) (?:it|them|(?:this|that|the|these|those|your|either|both) "
+    r"(?:dish(?:es)?|ones?|meal|recipe|order|cart))\b"
+)
+# These deny something other than a match, such as a problem or an ingredient.
+OTHER_DENIAL = re.compile(
+    r"\bno (?:(?:extra|hidden|delivery) )?"
+    r"(?:problem|worry|worries|doubt|need|matter|issues?|trouble|costs?|charges?|fees?"
+    r"|orders?|previews?|reviews?|allergies|address)\b"
+    rf"|\b{NOT} (?:\w+ )?\w+ (?:any|a) (?:problem|issue|reason)s?\b"
+    rf"|\b{NOT} have your (?:address|name|profile|diet|allergies)\b"
+    rf"|\b(?:{NOT} (?:\w+ )?\w+|no|nothing|none)(?: [\w-]+){{0,4}} {IN_A_DISH}"
+    r"|\b(?:it|this|that|dish(?:es)?|ones?|meal|order|cart) (?:has|have|contains?) no\b"
+    rf"|\b(?:{NOT} (?:\w+ )?\w+(?: any)?|no) {ALLERGEN}(?:(?:,|,? (?:or|and)) {ALLERGEN})*+"
+    r"(?=[.,;:!?)]|$| (?:in|inside|found|listed|here|at all)\b| (?:is|are) (?:in|used)\b)"
+    rf"|\b{ALLERGEN} (?:was|were)(?:n't| not) found\b",
+    re.IGNORECASE,
+)
+MATCHES = r"(?:match(?:es|ed|ing)?|fit(?:s|ting)?|meets?|suits?|exists?|results?|found|available)\b"
+NONE = (
+    r"(?<!\bif )(?<!\bwhen )(?:\b(?:no|none|nothing|neither|zero|not one|not a single)\b"
+    r"|(?<![\w.,₹])0\b|\bthere(?:'s| is| are|) ?(?:n't|not) (?:a|an|any|one)\b)"
+)
+NEW_CLAUSE = (
+    r"(?:(?:it|they|all|every\w*|both|each|but|so|because|if|contains?|has|have|other|else"
+    rf"|ingredients?|needed|required)\b|(?:this|these|those)(?: (?:ones?|dish(?:es)?))? {MATCHES})"
+)
+WORDS = rf"(?: (?!{NEW_CLAUSE})[^\s.!?,;:]+){{0,8}}?"
+HERE = rf"(?:in (?:{'|'.join(CITY_CENTRES)}|(?:this|your) (?:city|area))|on (?:the menu|twiggy))\b"
+NO_MATCH = re.compile(
+    rf"{NONE}{WORDS} (?:{MATCHES}|{HERE})"
+    rf"|{NONE}{WORDS} (?:restaurants?|places?|kitchens?){WORDS}"
+    r" (?:serves?|sells?|offers?|makes?|has|have)\b"
+    rf"|(?:n't|\bnot) (?:be |been )?(?:found\b(?! {IN_A_DISH})|exist\b)"
+    r"|(?:n't|\bnot) (?:\w+ )?(?:match|fit|get|return|give) any(?:thing)?\b(?![^.!?,;]*allerg)"
+    r"|(?:n't|\bnot) (?:served|sold|offered)\b|\b(?:won't|failed to) find\b"
+    r"|\b(?:there(?:'s| was) no|no such)\b|\b(?:came|comes) (?:up|back) empty\b"
+    r"|\bmatch(?:es)?\b[^.!?]*\bbut (?:all|none)\b"
+    r"|\b(?:all|every\w*)\b[^.!?,;]* (?:costs? more than|over your (?:budget|limit))\b",
+    re.IGNORECASE,
+)
 ASKS = re.compile(r"\?|\b(?:tell me|let me know)\b", re.IGNORECASE)
 SAYS_CLOSED = re.compile(r"\b(?:closed|not open|aren't open|isn't open|shut)\b", re.IGNORECASE)
 SAYS_OTHERS = re.compile(r"\b(?:other|others|all|every|everything|only|else)\b", re.IGNORECASE)
@@ -113,6 +155,12 @@ def find_valid_dishes(intent: dict, data: RawData) -> list[dict]:
 def read_words(turn: dict) -> str:
     """Everything Genie said, including the text of a clarifying question."""
     return " ".join([turn["text"], *(asked["question"] for asked in turn["clarify"])]).strip()
+
+
+def says_no(text: str) -> bool:
+    """Whether it says that nothing matches what the user asked for."""
+    plain = OTHER_DENIAL.sub(";", text.replace("’", "'"))
+    return bool(DENIAL.search(plain) or NO_MATCH.search(plain))
 
 
 def asked_something(turn: dict) -> bool:
@@ -202,7 +250,7 @@ def check_first_question(turn: dict) -> list[str]:
 def check_outcome(intent: dict, turns: list[dict], valid: list[dict], data: RawData) -> list[str]:
     """Whether the request ended the way the raw data allows."""
     orders = turns[-1]["orders_after"]
-    denied = any(DENIAL.search(read_words(turn)) for turn in turns)
+    denied = any(says_no(read_words(turn)) for turn in turns)
     if valid:
         if orders:
             return []
