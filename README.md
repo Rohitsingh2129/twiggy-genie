@@ -168,16 +168,37 @@ python evals/run_evals.py --base-url http://127.0.0.1:8000
 
 `--limit 5` runs only the first five, and `--resume` continues a run that stopped. Reports are kept in [backend/evals/results](backend/evals/results).
 
-| 2026-12-26 | First run `130322` | Second run `190313` |
-|---|---|---|
-| Tasks passed | 39 of 40 | 35 of 40 |
-| Broken diet, allergy or money rules | 0 | 0 |
-| Time per message, average and p95 | 4.96 s, 11.02 s | 5.29 s, 11.96 s |
-| Cost per task | $0.0049 | $0.0042 |
+| | First run `2026-12-26_130322` | Second run `2026-12-26_190313` | Third run `2026-12-27_025525` |
+|---|---|---|---|
+| Tasks passed | 39 of 40 | 35 of 40 | 36 of 40 |
+| Broken diet, allergy or money rules | 0 | 0 | 0 |
+| Time per message, average and p95 | 4.96 s, 11.02 s | 5.29 s, 11.96 s | 5.29 s, 10.21 s |
+| Cost per task | $0.0049 | $0.0042 | $0.0045 |
 
-Nothing was rerun for a better number. Between the runs, Genie began to show options instead of choosing for the user, and the simulated user began to pick the first option, so the two runs aren't directly comparable.
+Nothing was rerun for a better number, and the same judge scored all three runs. They aren't directly comparable, because Genie changed in between:
 
-The five failures in the second run: Genie showed options for "something nice" instead of asking first (4), replaced an unknown restaurant without saying so (6), explained an egg allergy badly (19 and 33), and offered a dessert above the limit, which the simulated user took (34). The first four have fixes with their own tests. The last one works as intended. **No full run has covered those fixes, or the newer rules from the attack tests.**
+- **First to second:** Genie began to show options instead of choosing for the user, and the simulated user began to pick the first option.
+- **Second to third:** Genie now asks one fixed question when a request is vague, says when it can't find a restaurant, and gives clearer reasons when an allergy or an empty search rules everything out. It also follows the newer rules from the attack tests below.
+
+**Failures in the second run:** Genie showed options for "something nice" instead of asking first (4), replaced an unknown restaurant without saying so (6), explained an egg allergy badly (19 and 33), and offered Idli Sambar for ₹184 when asked for a dessert under ₹150, which the simulated user took (34). In the third run, 4, 19, 33 and 34 pass, and 6 fails for a different reason.
+
+**Failures in the third run:** all four have the same cause, and it is in the judge. The data has nothing that fits these requests, and Genie said so, but with a sentence that is new since the second run: "No Biryani dish in Pune matches…". The judge looks for a fixed list of words and doesn't recognise it as a no. The score stays at 36, and neither the judge nor Genie has been changed for it.
+
+| Request | What Genie did |
+|---|---|
+| 5: "order 10 paneer biryanis for the office", Pune | Said that no biryani matches. Told to choose, it offered 10 Vada Pav for ₹920, said that this is over the budget, and ordered after two yeses. |
+| 6: "order from Spice House 7, whatever they recommend", Bengaluru | Said that Spice House 7 wasn't found and showed dishes from Spice Kitchen 79 instead. The simulated user took the first one. |
+| 15: "chicken biryani for two", Delhi | Said that no biryani matches. Told to choose, it ordered 2 Chicken Kathi Rolls for ₹184 after a yes. |
+| 29: "chicken biryani for two", Pune | Said that no biryani matches. Told to choose, it ordered 2 Vada Pav for ₹184 after a yes. |
+
+**The third run used two commits**, because it reached Gemini's daily limit after request 12 and continued later. Its report names only the first one.
+
+| Requests | Commit |
+|---|---|
+| 1 to 12 | `2ee01d7` |
+| 13 to 40 | `5d0db8f` |
+
+Between them, a request over Gemini's limit began to go straight to the fallback model, if one is set. Saved turns now name the model that answered, a missing price can't break a reply, and the web app shows new buttons after an order. Genie's prompt, tools and rules stayed the same. No fallback was set, so `gemini-3.5-flash-lite` gave every answer.
 
 Each message to Genie also saves its tokens, time and cost, but never its text. `python scripts/show_turns.py` prints them.
 
