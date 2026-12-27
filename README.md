@@ -273,10 +273,10 @@ This doesn't prove that no attack works. Each report ends with a list of what it
 
 ## How I built this, and AI usage
 
-I built this solo. I made the product and safety decisions, tested the results and sent back what was wrong.
+I built this solo, assisted by Claude. I made the product and safety decisions, tested the results and sent back what was wrong. Claude Code wrote most of the code under my direction.
 
-- **Backend, MCP server and Genie:** I directed Claude Code step by step while it built these from my decisions. I drafted the first version of the diet guardrail.
-- **Frontend:** designed and built by Claude and Claude Code. I chose the look and tested it on the live site.
+- **Backend, MCP server and Genie:** built with Claude Code's assistance, step by step, from my decisions. I drafted the first version of the diet guardrail.
+- **Frontend:** designed and built with assistance from Claude and Claude Code. I chose the look and tested it on the live site.
 - **Setup and deployment:** I set up Postgres, both Vercel deployments and the keys, with guidance from Claude.
 - **Testing:** Claude Code helped write and run the tests, evals and attacks. I tested the MCP server and placed orders with Genie on the live site.
 - **Inside the app:** Genie uses Gemini.
