@@ -12,7 +12,7 @@ import type { Order } from "@/lib/types";
 import { useLoad } from "@/lib/use-load";
 import { useChat } from "@/state/chat";
 import { Bubble } from "./Bubble";
-import { hasJustPlaced } from "./has-just-placed";
+import { useOrderToTrack } from "./use-order-to-track";
 
 interface OrderPartProps {
   order: Order;
@@ -23,10 +23,11 @@ interface OrderPartProps {
 
 export function OrderPart({ order, placed, isNew }: OrderPartProps) {
   const { messages } = useChat();
+  const orderToTrack = useOrderToTrack();
   const orders = messages.flatMap((message) => message.parts).filter((part) => part.kind === "order");
   if (placed && orders.findLast((part) => part.placed)?.order === order) {
     const latest = orders.findLast((part) => part.order.id === order.id)?.order ?? order;
-    return <PlacedOrder order={order} latest={latest} isNew={isNew} isMain={hasJustPlaced(messages)} />;
+    return <PlacedOrder order={order} latest={latest} isNew={isNew} hasTrackButton={orderToTrack?.id !== order.id} />;
   }
   return (
     <Bubble className="flex flex-wrap items-center gap-x-4">
@@ -41,13 +42,21 @@ export function OrderPart({ order, placed, isNew }: OrderPartProps) {
   );
 }
 
-function PlacedOrder({ order, latest, isNew, isMain }: { order: Order; latest: Order; isNew: boolean; isMain: boolean }) {
+interface PlacedOrderProps {
+  order: Order;
+  latest: Order;
+  isNew: boolean;
+  /** False while the buttons below the chat track the same order. */
+  hasTrackButton: boolean;
+}
+
+function PlacedOrder({ order, latest, isNew, hasTrackButton }: PlacedOrderProps) {
   const slip = useRef<HTMLDivElement>(null);
   // Before other effects: a dish above that leaves the cart now would take the focus.
   useLayoutEffect(() => { if (isNew) focusIfLost(slip.current?.querySelector("h2")); }, [isNew]);
   return (
     <div className="mt-2.5 grid gap-4">
-      <div ref={slip}><PlacedSlip order={order} isFresh={isNew} isMain={isMain} /></div>
+      <div ref={slip}><PlacedSlip order={order} isFresh={isNew} trackLook={hasTrackButton ? "plain" : null} /></div>
       {isNew ? <Progress order={latest} /> : <LoadedProgress orderId={order.id} />}
     </div>
   );

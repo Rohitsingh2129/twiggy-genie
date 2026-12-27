@@ -5,6 +5,7 @@ from uuid import uuid4
 @dataclass
 class TurnRecord:
     id: str = field(default_factory=lambda: uuid4().hex)
+    models: list[str] = field(default_factory=list)  # whose answers were used
     tool_calls: list[dict] = field(default_factory=list)
     llm_requests: int = 0
     input_tokens: int = 0
@@ -12,6 +13,10 @@ class TurnRecord:
     tokens_by_model: dict[str, dict[str, int]] = field(default_factory=dict)
     duration_ms: int = 0
     error: str | None = None
+
+    def add_model(self, name: str) -> None:
+        if name not in self.models:
+            self.models.append(name)
 
     def add_usage(self, model: str, usage: dict) -> None:
         used = {

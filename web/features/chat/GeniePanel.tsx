@@ -8,6 +8,7 @@ import { Icon } from "@/components/ui/Icon";
 import { useGeniePanel } from "@/state/genie-panel";
 import { ChatPanel } from "./ChatPanel";
 import { BAR_ITEM, GenieBar } from "./GenieBar";
+import { useOrderToTrack } from "./use-order-to-track";
 import { useReturnFocus } from "./use-return-focus";
 
 const LOOKS = {
@@ -20,7 +21,9 @@ export function GeniePanel({ look }: { look: "panel" | "sheet" }) {
   const pathname = usePathname();
   const isCheckout = pathname === "/checkout";
   const isSheet = look === "sheet";
-  const hasMainAction = !isSheet && (isCheckout || pathname === "/profile" || pathname.startsWith("/orders"));
+  const orderToTrack = useOrderToTrack();
+  // Checkout has nothing left to do once Genie has placed the order.
+  const hasMainAction = !isSheet && ((isCheckout && !orderToTrack) || pathname === "/profile" || pathname.startsWith("/orders"));
   const Title = isSheet ? "h1" : "h2"; // The sheet hides the page and its h1.
   const titleId = useId();
   const panel = useRef<HTMLDivElement>(null);

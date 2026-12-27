@@ -19,7 +19,7 @@ def make_row(record: TurnRecord, user_id: str, conversation_id: str) -> GenieTur
         id=record.id,
         user_id=user_id,
         conversation_id=conversation_id,
-        model=", ".join(record.tokens_by_model) or None,
+        model=", ".join(record.models) or None,
         llm_requests=record.llm_requests,
         input_tokens=record.input_tokens,
         cached_tokens=sum(used["cached_input"] for used in record.tokens_by_model.values()),

@@ -44,7 +44,7 @@ export const onLocalClock = (preview: Preview): Preview =>
   ({ ...preview, expires_at: new Date(Date.now() + preview.expires_in_seconds * 1000).toISOString() });
 
 export function CheckoutProvider({ children }: { children: ReactNode }) {
-  const { lastPreviewId, outdatePreview } = useChat();
+  const { lastPreviewId, outdatePreview, outdateOrder } = useChat();
   const { reload } = useCart();
   const { announce } = useNotices();
   const [made, setMade] = useState<Made | null>(null);
@@ -86,6 +86,7 @@ export function CheckoutProvider({ children }: { children: ReactNode }) {
     setPlacing(true);
     const finish = (order: Order) => {
       setMade(null);
+      outdateOrder();
       void reload().finally(() => setPlacing(false));
       return order;
     };
@@ -119,7 +120,7 @@ export function CheckoutProvider({ children }: { children: ReactNode }) {
       setPlacing(false);
       return null;
     }
-  }), [announce, id, lastPreviewId, reload, runAlone]);
+  }), [announce, id, lastPreviewId, outdateOrder, reload, runAlone]);
 
   const isReplaced = made !== null && lastPreviewId !== null && lastPreviewId !== made.genieId;
   const value = useMemo(() => ({

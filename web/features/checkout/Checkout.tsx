@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { GenieMark } from "@/components/brand/GenieLogo";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { ErrorNote, Skeleton } from "@/components/ui/States";
+import { useOrderToTrack } from "@/features/chat/use-order-to-track";
 import { PreviewSlip } from "@/features/preview/PreviewSlip";
 import { focusIfLost } from "@/lib/focus";
 import { rupees } from "@/lib/format";
@@ -126,12 +127,13 @@ function DishNames({ items }: { items: CartItem[] }) {
 }
 
 function EmptyCart() {
-  const { open } = useGeniePanel();
+  const { isOpen, open } = useGeniePanel();
+  const hasOrderInGenie = useOrderToTrack() !== null && isOpen;
   return (
     <div className="mt-3 grid justify-items-start gap-4">
       <p>Add a dish and you can check your order here.</p>
       <div className="flex flex-wrap gap-3">
-        <ButtonLink href="/home" look="main">Browse food</ButtonLink>
+        <ButtonLink href="/home" look={hasOrderInGenie ? "plain" : "main"}>Browse food</ButtonLink>
         <Button onClick={() => open()}><GenieMark className="-ml-1 size-6" />Ask Genie</Button>
       </div>
     </div>

@@ -11,10 +11,11 @@ import { CartActions } from "./CartActions";
 import { ChatMessage } from "./ChatMessage";
 import { Composer } from "./Composer";
 import { EmptyChat } from "./EmptyChat";
-import { hasJustPlaced } from "./has-just-placed";
+import { OrderActions } from "./OrderActions";
 import { ASK_FOR_PREVIEW } from "./ReplyPart";
 import { useFollowLatest } from "./use-follow-latest";
 import { useIsVoid } from "./use-is-void";
+import { useOrderToTrack } from "./use-order-to-track";
 import { useSpeechOutput } from "./use-speech-output";
 import { ReadAloudToggle } from "./VoiceControls";
 
@@ -43,9 +44,10 @@ export function ChatPanel({ look, hasMainAction, showsCart = true, starters }: C
   const latest = messages.findLast((message) => message.from !== "update");
 
   const isVoid = useIsVoid(preview);
-  const cartToOrder = showsCart && cart?.items.length ? cart : null;
+  const orderToTrack = useOrderToTrack();
+  const cartToOrder = showsCart && !orderToTrack && cart?.items.length ? cart : null;
   // The slip has the yellow button, except when it points to a newer preview at checkout.
-  const isTaken = hasMainAction || (preview !== null && previewProblem !== "replaced") || hasJustPlaced(messages);
+  const isTaken = hasMainAction || (preview !== null && previewProblem !== "replaced");
 
   /** After buttons that disappear once pressed, so keyboard users keep their place. */
   const focusMessages = () => area.current?.focus({ preventScroll: true });
@@ -80,7 +82,8 @@ export function ChatPanel({ look, hasMainAction, showsCart = true, starters }: C
           <CartActions cart={cartToOrder} canOrderHere={preview === null || isVoid} isWaiting={isStreaming || previewProblem === "checking"}
             hasMainAction={isTaken} onOrderHere={() => sendFromButton(ASK_FOR_PREVIEW)} />
         )}
-        <Composer isStreaming={isStreaming} hasMainAction={isTaken || cartToOrder !== null} focusesOnOpen={isPanel} onSend={send} onStop={stopReply}
+        {orderToTrack && <OrderActions order={orderToTrack} hasMainAction={isTaken} />}
+        <Composer isStreaming={isStreaming} hasMainAction={isTaken || cartToOrder !== null || orderToTrack !== null} focusesOnOpen={isPanel} onSend={send} onStop={stopReply}
           tools={isOn("voice") && speech.isSupported && <ReadAloudToggle isOn={speech.isOn} onToggle={speech.toggle} />} />
       </div>
     </div>

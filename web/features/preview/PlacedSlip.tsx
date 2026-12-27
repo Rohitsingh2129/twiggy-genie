@@ -14,13 +14,13 @@ const TEAR_AFTER_MS = 1300;
 interface PlacedSlipProps {
   order: Order;
   isFresh?: boolean;
-  /** False once the chat has moved on to something else. */
-  isMain?: boolean;
+  /** Null when the order can be tracked with a button beside the slip. */
+  trackLook?: "main" | "plain" | null;
 }
 
 /** The slip is stamped, then the kitchen's half is torn off. Only a `isFresh`
  *  slip moves, so an old one in the chat doesn't tear again. */
-export function PlacedSlip({ order, isFresh = true, isMain = true }: PlacedSlipProps) {
+export function PlacedSlip({ order, isFresh = true, trackLook = "main" }: PlacedSlipProps) {
   const isStill = useReducedMotion();
   const [isTorn, setTorn] = useState(!isFresh);
 
@@ -38,7 +38,7 @@ export function PlacedSlip({ order, isFresh = true, isMain = true }: PlacedSlipP
           <h2 tabIndex={-1} className="mt-2 text-2xl outline-none wrap-any">{order.restaurant_name} has your order</h2>
           <div className="mt-3 border-t border-edge"><PrintedItems items={order.items} /></div>
           <p className="mt-3 text-lg leading-snug">{rupees(order.total)}, arriving in about {order.eta_minutes} minutes.</p>
-          <ButtonLink look={isMain ? "main" : "plain"} href={`/orders/${encodeURIComponent(order.id)}`} className="mt-4 w-full text-lg">Track order {order.id}</ButtonLink>
+          {trackLook && <ButtonLink look={trackLook} href={`/orders/${encodeURIComponent(order.id)}`} className="mt-4 w-full text-lg">Track order {order.id}</ButtonLink>}
         </TicketPaper>
       </div>
       <AnimatePresence>

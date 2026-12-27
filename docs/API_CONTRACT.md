@@ -223,7 +223,7 @@ data: {}
 
 ### Options
 
-- **Add** calls `POST /api/cart/items` without Genie. While the cart has dishes, the app offers "Go to checkout" and "Order here", which sends `preview my order`.
+- **Add** calls `POST /api/cart/items` without Genie. While the cart has dishes, the app offers "Go to checkout" and "Order here", which sends `preview my order`. Once Genie has placed the order, it offers "Track this order" and "See all orders" instead, until the cart has dishes again.
 - **Swap**, shown when `replaces` is set, adds the new dish first and removes the old one only if that worked. If the restaurant differs and the old dish is the whole cart, it adds with `replace: true`.
 - The user can also type "the second one", "the cheapest" or a name. Showing options or asking what the user is in the mood for closes a waiting preview, so a plain yes can't order the older cart.
 - A price limit in the user's words, such as "under 150" or "300 ke andar", is kept with the conversation and applied to every search and preview. When nothing fits, `dishes` holds the closest option above it.

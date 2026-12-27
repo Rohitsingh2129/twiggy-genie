@@ -21,6 +21,8 @@ interface ChatActions {
   dismissPreview: () => void;
   /** Checkout made a newer preview, so Genie's no longer counts. */
   outdatePreview: () => void;
+  /** Checkout placed a newer order, so Genie's is no longer the last one. */
+  outdateOrder: () => void;
 }
 const ChatContext = createContext<(ChatState & ChatActions) | null>(null);
 
@@ -126,10 +128,11 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const pushOrderUpdate = useCallback((order: Order) => dispatch({ type: "order_update", id: `${order.id}-${order.status}`, order }), []);
   const dismissPreview = useCallback(() => dispatch({ type: "dismiss_preview" }), []);
   const outdatePreview = useCallback(() => dispatch({ type: "outdate_preview" }), []);
+  const outdateOrder = useCallback(() => dispatch({ type: "outdate_order" }), []);
 
   const value = useMemo(
-    () => ({ ...state, send, stop, retry, startOver, pushOrderUpdate, dismissPreview, outdatePreview }),
-    [state, send, stop, retry, startOver, pushOrderUpdate, dismissPreview, outdatePreview],
+    () => ({ ...state, send, stop, retry, startOver, pushOrderUpdate, dismissPreview, outdatePreview, outdateOrder }),
+    [state, send, stop, retry, startOver, pushOrderUpdate, dismissPreview, outdatePreview, outdateOrder],
   );
   return <ChatContext value={value}>{children}</ChatContext>;
 }

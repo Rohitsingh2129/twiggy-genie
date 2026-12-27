@@ -27,10 +27,12 @@ export interface ChatState {
   previewProblem: PreviewProblem | null;
   /** Id of the last preview Genie ever made here. Checkout compares it with its own. */
   lastPreviewId: string | null;
+  /** The last order Genie placed. Null again once checkout has placed a newer one. */
+  placedOrder: Order | null;
 }
 
 export const emptyChat: ChatState = {
-  messages: [], isStreaming: false, preview: null, previewProblem: null, lastPreviewId: null,
+  messages: [], isStreaming: false, preview: null, previewProblem: null, lastPreviewId: null, placedOrder: null,
 };
 
 export type ChatAction =
@@ -42,6 +44,7 @@ export type ChatAction =
   | { type: "order_update"; id: string; order: Order }
   | { type: "dismiss_preview" }
   | { type: "outdate_preview" }
+  | { type: "outdate_order" }
   | { type: "reset" };
 
 const newReply = (id: string): Message => ({ id, from: "genie", state: "streaming", parts: [] });
@@ -87,7 +90,7 @@ function applyEvent(state: ChatState, event: ChatEvent): ChatState {
       return event.confirmation_id === state.preview?.confirmation_id ? { ...state, preview: null, previewProblem: null } : state;
     case "order": {
       const next = addPart(state, { kind: "order", order: event.order, placed: event.placed });
-      return event.placed ? { ...next, preview: null, previewProblem: null } : next;
+      return event.placed ? { ...next, preview: null, previewProblem: null, placedOrder: event.order } : next;
     }
     case "error": {
       const next = addPart(state, { kind: "problem", code: event.code, message: event.message });
@@ -120,7 +123,7 @@ function applyOutcome(state: ChatState, order: Order | null | "unknown"): ChatSt
   if (order === "unknown") return { ...state, previewProblem: "unknown" };
   if (order === null) return { ...state, previewProblem: "not_placed" };
   const news: Message = { id: `${order.id}-placed`, from: "update", state: "done", parts: [{ kind: "order", order, placed: true }] };
-  return { ...state, messages: [...state.messages, news], preview: null, previewProblem: null };
+  return { ...state, messages: [...state.messages, news], preview: null, previewProblem: null, placedOrder: order };
 }
 
 export function chatReducer(state: ChatState, action: ChatAction): ChatState {
@@ -147,6 +150,8 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
       return { ...state, preview: null, previewProblem: null };
     case "outdate_preview":
       return state.preview && !state.previewProblem ? { ...state, previewProblem: "replaced" } : state;
+    case "outdate_order":
+      return { ...state, placedOrder: null };
     case "reset":
       return { ...emptyChat, lastPreviewId: state.lastPreviewId };
   }

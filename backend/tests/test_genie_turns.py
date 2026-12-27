@@ -121,8 +121,10 @@ def test_a_model_without_a_price_has_no_cost(db, make_user, start_chat):
 def test_a_fallback_without_a_price_leaves_the_cost_unknown():
     record, used = TurnRecord(), {"input_tokens": 1000, "output_tokens": 100}
     record.add_usage(FLASH, used)
+    record.add_model(FLASH)
     assert turn_log.make_row(record, "u1", "c1").cost_usd == 0.00055
     record.add_usage("another", used)
+    record.add_model("another")
     row = turn_log.make_row(record, "u1", "c1")
     assert (row.model, row.input_tokens, row.cost_usd) == (f"{FLASH}, another", 2000, None)
 
